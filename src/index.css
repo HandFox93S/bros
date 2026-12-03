@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+:root {
+  --bros-canvas: #FAF8F4;
+  --bros-surface: #FFFFFF;
+  --bros-surface-muted: #F3EFE7;
+  --bros-border: #E6DFD3;
+  --bros-border-strong: #D4C9B8;
+  --bros-ink: #18181B;
+  --bros-ink-muted: #52525B;
+  --bros-accent: #E85D2A;
+  --bros-accent-hover: #CF4B1B;
+  --bros-accent-soft: #FFF1EB;
+  --bros-trust: #15803D;
+  --bros-trust-soft: #ECFDF3;
+  --bros-amber: #B45309;
+  --bros-amber-soft: #FEF3C7;
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--bros-canvas);
+    color: var(--bros-ink);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Tactile dotted receipt divider for our 50/50 split-fee anchor */
+.receipt-divider {
+  background-image: radial-gradient(circle, var(--bros-border-strong) 1.25px, transparent 1.25px);
+  background-size: 8px 3px;
+  background-repeat: repeat-x;
+  background-position: center;
+  height: 3px;
+}
+
+/* Subtle paper grain background pattern */
+.bros-grid-bg {
+  background-image: radial-gradient(rgba(24, 24, 27, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Clean custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D4C9B8;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8AA95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
