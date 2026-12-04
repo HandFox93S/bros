@@ -7,10 +7,12 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Mail,
   MapPin,
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Star,
   User,
   UserCheck,
@@ -221,6 +223,7 @@ export default function App() {
         pendingBrosCount={stats.pendingBros}
         onUnreadChange={setUnreadCount}
         onOpenLogin={() => setAuthModalState({ open: true, view: 'login' })}
+        onOpenPostModal={handleOpenPostModal}
         onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
       />
@@ -605,22 +608,22 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer with Diventa un Bro CTA */}
-      <footer className="mt-12 border-t border-[#E6DFD3] bg-white">
-        {/* Diventa un Bro bar inside Footer */}
-        <div className="border-b border-[#F0EAE0] bg-[#18181B] text-[#FAF8F4]">
-          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center sm:px-6">
-            <div className="max-w-xl">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
+      {/* Rich Multi-Column Footer with Diventa un Bro Banner */}
+      <footer className="mt-16 border-t border-[#27272A] bg-[#18181B] text-[#FAF8F4]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          {/* Top Banner: Diventa un Bro */}
+          <div className="flex flex-col items-start justify-between gap-5 border-b border-white/10 py-8 sm:flex-row sm:items-center sm:py-10">
+            <div className="max-w-xl space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                 Persone comuni & Aziende installatrici
-              </p>
-              <h2 className="mt-1 font-display text-xl font-extrabold sm:text-2xl">
+              </span>
+              <h2 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                 Vuoi lavorare su Siracusa? Diventa un Bro.
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#D4D4D8] sm:text-sm">
-                Verifica il tuo profilo con Carta d’Identità, ricevi i nuovi annunci via email e
-                scegli solo i lavori che ti interessano.
+              <p className="text-xs leading-relaxed text-[#A1A1AA] sm:text-sm">
+                Verifica il tuo profilo con Carta d’Identità, ricevi i nuovi annunci direttamente
+                via email e scegli solo i lavori che preferisci.
               </p>
             </div>
             <button
@@ -635,49 +638,163 @@ export default function App() {
                         'Scegli se registrarti come Persona comune o Azienda / Installatore e carica la tua Carta d’Identità.',
                     })
               }
-              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
             >
               {user && user.role === 'bro' ? 'Vai al tuo profilo Bro' : 'Diventa un Bro'}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
 
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-[#52525B] sm:flex-row sm:px-6">
-          <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() =>
-                user && user.role === 'bro'
-                  ? setActiveTab('profilo')
-                  : setAuthModalState({ open: true, view: 'register_bro' })
-              }
-              className="cursor-pointer font-bold text-[#E85D2A] hover:underline"
-            >
-              Diventa un Bro
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDoc('terms')}
-              className="cursor-pointer font-semibold hover:text-[#18181B]"
-            >
-              Termini di Servizio
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDoc('privacy')}
-              className="cursor-pointer font-semibold hover:text-[#18181B]"
-            >
-              Privacy (GDPR)
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDoc('safety')}
-              className="cursor-pointer font-semibold hover:text-[#18181B]"
-            >
-              Sicurezza & DM 37/08
-            </button>
+          {/* 4-Column Main Footer Grid */}
+          <div className="grid grid-cols-1 gap-8 py-10 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Brand column */}
+            <div className="space-y-3.5 lg:col-span-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E85D2A]">
+                  <svg viewBox="0 0 64 64" className="h-6 w-6" fill="none" aria-hidden="true">
+                    <path
+                      d="M18 19h15.5c5.8 0 9.5 3 9.5 7.4 0 3.1-1.9 5.3-4.8 6.2 3.8.9 6.3 3.6 6.3 7.5 0 5.3-4.3 8.9-10.8 8.9H18V19zm9 11.4h5.6c2.2 0 3.5-1.1 3.5-2.8 0-1.8-1.3-2.8-3.5-2.8H27v5.6zm0 12.8h6.4c2.6 0 4.1-1.2 4.1-3.2 0-2-1.5-3.2-4.1-3.2H27v6.4z"
+                      fill="#FAF8F4"
+                    />
+                    <circle cx="48" cy="18" r="5" fill="#FDE68A" />
+                  </svg>
+                </span>
+                <span className="font-display text-xl font-extrabold tracking-tight text-white">
+                  BROS
+                </span>
+              </div>
+              <p className="max-w-xs text-xs leading-relaxed text-[#A1A1AA]">
+                La bacheca locale di Siracusa per trovare una mano affidabile in casa, in giardino
+                o nella tua casa vacanza con persone e aziende verificate.
+              </p>
+              <div className="space-y-1.5 pt-1 text-xs text-[#D4D4D8]">
+                <p className="flex items-center gap-2">
+                  <MapPin className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+                  Siracusa, Sicilia
+                </p>
+                <p className="flex items-center gap-2">
+                  <Mail className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+                  supporto@brossiracusa.it
+                </p>
+              </div>
+            </div>
+
+            {/* Services column */}
+            <div className="lg:col-span-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                Servizi a Siracusa
+              </h3>
+              <ul className="mt-3 space-y-2 text-xs text-[#A1A1AA]">
+                {CATEGORIES.slice(0, 6).map((cat) => (
+                  <li key={cat.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('bacheca')
+                        setSelectedCategory(cat.id)
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      className="cursor-pointer transition-colors hover:text-white"
+                    >
+                      {cat.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Zones column */}
+            <div className="lg:col-span-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                Zone coperte
+              </h3>
+              <ul className="mt-3 space-y-2 text-xs text-[#A1A1AA]">
+                {['Ortigia', 'Borgata', 'Neapolis', 'Fontane Bianche', 'Arenella', 'Tiche'].map(
+                  (zone) => (
+                    <li key={zone}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('bacheca')
+                          setSelectedZone(zone)
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="cursor-pointer transition-colors hover:text-white"
+                      >
+                        {zone}
+                      </button>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+
+            {/* Platform & Legal column */}
+            <div className="lg:col-span-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                Piattaforma & Tutela
+              </h3>
+              <ul className="mt-3 space-y-2 text-xs text-[#A1A1AA]">
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleOpenPostModal}
+                    className="cursor-pointer font-semibold text-white hover:text-[#FDBA74]"
+                  >
+                    Pubblica un annuncio
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      user && user.role === 'bro'
+                        ? setActiveTab('profilo')
+                        : setAuthModalState({ open: true, view: 'register_bro' })
+                    }
+                    className="cursor-pointer font-semibold text-[#FDBA74] hover:underline"
+                  >
+                    Diventa un Bro (Persona o Azienda)
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalDoc('terms')}
+                    className="cursor-pointer transition-colors hover:text-white"
+                  >
+                    Termini di Servizio
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalDoc('privacy')}
+                    className="cursor-pointer transition-colors hover:text-white"
+                  >
+                    Privacy Policy (GDPR)
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalDoc('safety')}
+                    className="cursor-pointer transition-colors hover:text-white"
+                  >
+                    Sicurezza & Lavori Abilitati (DM 37/08)
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 py-5 text-[11px] text-[#A1A1AA] sm:flex-row">
+            <p>© {new Date().getFullYear()} BROS · Siracusa. Tutti i diritti riservati.</p>
+            <p className="inline-flex items-center gap-1.5 text-[#D4D4D8]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#4ADE80]" aria-hidden="true" />
+              Bro verificati con Carta d’Identità · Notifiche via Email
+            </p>
           </div>
         </div>
       </footer>

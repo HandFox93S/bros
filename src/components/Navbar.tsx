@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Briefcase, LayoutGrid, LogIn, Shield } from 'lucide-react'
+import { Bell, Briefcase, LayoutGrid, LogIn, Plus, Shield } from 'lucide-react'
 import { api } from '../lib/api'
 import type { AppTab, AuthUser, NotificationItem } from '../types'
 
@@ -11,6 +11,7 @@ interface NavbarProps {
   pendingBrosCount: number
   onUnreadChange: (count: number) => void
   onOpenLogin: () => void
+  onOpenPostModal: () => void
   onOpenTaskFromNotification: (taskId: string) => void
   myItemsCount: number
 }
@@ -23,6 +24,7 @@ export function Navbar({
   pendingBrosCount,
   onUnreadChange,
   onOpenLogin,
+  onOpenPostModal,
   onOpenTaskFromNotification,
   myItemsCount,
 }: NavbarProps) {
@@ -144,13 +146,13 @@ export function Navbar({
           </nav>
         )}
 
-        {/* Right simplified controls */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {/* Right controls: Accedi / Profilo + Pubblica annuncio */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
           {!user && (
             <button
               type="button"
               onClick={onOpenLogin}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:text-sm"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:px-3.5 sm:text-sm"
             >
               <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
               Accedi
@@ -233,6 +235,18 @@ export function Navbar({
                 </span>
               </button>
             </>
+          )}
+
+          {(!user || user.role !== 'bro' || user.isAdmin) && (
+            <button
+              type="button"
+              onClick={onOpenPostModal}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E85D2A] px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] sm:px-4 sm:py-2.5 sm:text-sm"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Pubblica annuncio</span>
+              <span className="sm:hidden">Pubblica</span>
+            </button>
           )}
         </div>
       </div>
