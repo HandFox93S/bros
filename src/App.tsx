@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import { AdminDashboardView } from './components/AdminDashboardView'
 import { AuthModal } from './components/AuthModal'
-import { BrosDirectoryView } from './components/BrosDirectoryView'
 import { CategoryIcon } from './components/CategoryIcon'
 import { HowItWorksView } from './components/HowItWorksView'
 import { LegalModal, type LegalDocType } from './components/LegalModal'
@@ -37,7 +36,7 @@ import type {
   UrgencyLevel,
   UserRole,
 } from './types'
-import { calculateSplitFee, DEFAULT_FEE_CONFIG, formatEur } from './utils/fees'
+import { DEFAULT_FEE_CONFIG } from './utils/fees'
 
 const EMPTY_STATS: PlatformStats = {
   totalBros: 0,
@@ -101,7 +100,7 @@ export default function App() {
       setFeeConfig(data.feeConfig)
       setStats(data.stats)
       setUnreadCount(data.unreadNotifications ?? 0)
-      setFeaturedBros(brosRes.bros.slice(0, 4))
+      setFeaturedBros(brosRes.bros)
     } catch {
       // Keep graceful defaults if unreachable
     }
@@ -163,9 +162,8 @@ export default function App() {
   }
 
   const handleShareTask = async (task: TaskSummary) => {
-    const split = calculateSplitFee(task.fixedPrice, feeConfig)
     const shareUrl = `${window.location.origin}/?annuncio=${encodeURIComponent(task.id)}`
-    const shareText = `Cerco un Bro a ${task.city} (${task.neighborhood}): ${task.title} — Prezzo fisso € ${task.fixedPrice} (netto Bro ${formatEur(split.broNetPayout)}, pagamento protetto 50/50 su BROS). Candidati qui: ${shareUrl}`
+    const shareText = `Cerco un Bro a ${task.city} (${task.neighborhood}): ${task.title} — Compenso fisso € ${task.fixedPrice}. Candidati su BROS: ${shareUrl}`
 
     try {
       if (navigator.share) {
@@ -461,39 +459,20 @@ export default function App() {
             {/* Home Section 2: Bro disponibili */}
             {featuredBros.length > 0 && (
               <section className="pt-4 space-y-3.5">
-                <div className="flex items-end justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-xl font-extrabold text-[#18181B]">
-                      Bro disponibili nella tua zona
-                    </h2>
-                    <p className="text-xs text-[#52525B]">
-                      Profili con recensioni verificate pronti a rispondere ai tuoi annunci.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('bros')}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-bold text-[#E85D2A] hover:underline"
-                  >
-                    Vedi tutti ({stats.totalBros})
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                <div>
+                  <h2 className="font-display text-xl font-extrabold text-[#18181B]">
+                    I nostri Bro
+                  </h2>
+                  <p className="text-xs text-[#52525B]">
+                    Profili con recensioni verificate pronti a rispondere ai tuoi annunci.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {featuredBros.map((bro) => (
                     <article
                       key={bro.id}
-                      onClick={() => setActiveTab('bros')}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          setActiveTab('bros')
-                        }
-                      }}
-                      className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E6DFD3] bg-white p-4 transition-all hover:border-[#D4C9B8] hover:shadow-sm"
+                      className="flex flex-col justify-between rounded-2xl border border-[#E6DFD3] bg-white p-4"
                     >
                       <div className="flex items-center gap-3">
                         <span
@@ -519,16 +498,16 @@ export default function App() {
                       </div>
 
                       <div className="mt-3 flex items-center justify-between border-t border-[#F0EAE0] pt-2.5 text-[11px] text-[#52525B]">
-                        <span className="inline-flex items-center gap-1 truncate">
-                          <MapPin className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
-                          {bro.neighborhood}
+                        <span className="font-medium">
+                          {bro.completedJobs}{' '}
+                          {bro.completedJobs === 1 ? 'lavoro svolto' : 'lavori svolti'}
                         </span>
                         <span className="inline-flex shrink-0 items-center gap-1 font-bold text-[#18181B]">
                           <Star
                             className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
                             aria-hidden="true"
                           />
-                          {bro.rating.toFixed(1)} · {bro.completedJobs}
+                          {bro.rating.toFixed(1)}
                         </span>
                       </div>
                     </article>
@@ -550,8 +529,8 @@ export default function App() {
                   </h2>
                   <p className="text-sm leading-relaxed text-[#D4D4D8]">
                     Montaggio mobili, pulizie case vacanza, giardinaggio o piccole riparazioni:
-                    scegli solo i lavori a prezzo fisso che ti convengono, nessuna asta al ribasso e
-                    commissione trasparente 50/50.
+                    scegli solo i lavori a prezzo fisso che ti convengono e gestisci tutto dal
+                    telefono.
                   </p>
                 </div>
 
@@ -578,24 +557,8 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'bros' && (
-          <BrosDirectoryView
-            user={user}
-            onOpenPostModal={handleOpenPostModal}
-            onOpenRegisterBro={() =>
-              setAuthModalState({
-                open: true,
-                mode: 'register',
-                initialRole: 'bro',
-                prompt: 'Crea il tuo profilo Bro gratuito per comparire nella directory di Siracusa.',
-              })
-            }
-          />
-        )}
-
         {activeTab === 'come_funziona' && (
           <HowItWorksView
-            feeConfig={feeConfig}
             onOpenPostModal={handleOpenPostModal}
             onOpenRegister={() =>
               setAuthModalState({ open: true, mode: 'register', initialRole: 'bro' })
@@ -647,7 +610,7 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
             <span>·</span>
-            <span>Siracusa & Ortigia · Lavoretti a prezzo fisso & mediazione 50/50</span>
+            <span>Lavoretti locali a prezzo fisso</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button

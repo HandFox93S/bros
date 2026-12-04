@@ -24,7 +24,6 @@ import { api } from '../lib/api'
 import type { AuthUser, FeeConfig, TaskDetail } from '../types'
 import { calculateSplitFee, formatEur, formatEurCompact } from '../utils/fees'
 import { CategoryIcon, getCategoryAccent } from './CategoryIcon'
-import { SplitFeeTicket } from './SplitFeeTicket'
 
 interface TaskDetailModalProps {
   taskId: string
@@ -401,14 +400,6 @@ export function TaskDetailModal({
                 <p className="mt-3 text-sm leading-relaxed text-[#27272A]">{task.description}</p>
               </div>
 
-              {/* Signature 50/50 Split Fee Receipt */}
-              <SplitFeeTicket
-                basePrice={task.fixedPrice}
-                feeConfig={feeConfig}
-                activeRole={isClientOwner ? 'client' : 'bro'}
-                showPlatformTake={false}
-              />
-
               {/* ======================== CASE 1: TASK OPEN ======================== */}
               {task.status === 'open' && (
                 <>
@@ -433,9 +424,9 @@ export function TaskDetailModal({
                           <strong className="font-mono-num">{formatEur(split.basePrice)}</strong>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#52525B]">Quota protezione BROS (50%)</span>
-                          <strong className="font-mono-num text-[#C2410C]">
-                            + {formatEur(split.clientFee)}
+                          <span className="text-[#52525B]">Costi di servizio</span>
+                          <strong className="font-mono-num">
+                            {formatEur(split.clientFee)}
                           </strong>
                         </div>
                         <div className="flex justify-between border-t border-[#F0EAE0] pt-1.5 text-sm font-bold">

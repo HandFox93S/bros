@@ -7,7 +7,6 @@ import {
   LogIn,
   Plus,
   Shield,
-  Users,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import type { AppTab, AuthUser, NotificationItem } from '../types'
@@ -71,7 +70,7 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-30 border-b border-[#E6DFD3] bg-[#FAF8F4]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
-        {/* Brand mark */}
+        {/* Clean Brand mark */}
         <button
           type="button"
           onClick={() => onTabChange('bacheca')}
@@ -91,12 +90,12 @@ export function Navbar({
           </span>
         </button>
 
-        {/* Desktop Consumer Navigation */}
+        {/* Desktop Navigation */}
         <nav aria-label="Navigazione principale" className="hidden items-center gap-1 lg:flex">
           <button
             type="button"
             onClick={() => onTabChange('bacheca')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
               activeTab === 'bacheca'
                 ? 'bg-[#18181B] text-[#FAF8F4]'
                 : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
@@ -106,37 +105,11 @@ export function Navbar({
             Bacheca
           </button>
 
-          <button
-            type="button"
-            onClick={() => onTabChange('bros')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'bros'
-                ? 'bg-[#18181B] text-[#FAF8F4]'
-                : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
-            }`}
-          >
-            <Users className="h-4 w-4" aria-hidden="true" />
-            Trova un Bro
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange('come_funziona')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'come_funziona'
-                ? 'bg-[#18181B] text-[#FAF8F4]'
-                : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
-            }`}
-          >
-            <HelpCircle className="h-4 w-4" aria-hidden="true" />
-            Come funziona
-          </button>
-
           {user && (
             <button
               type="button"
               onClick={() => onTabChange('miei_lavori')}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
                 activeTab === 'miei_lavori'
                   ? 'bg-[#18181B] text-[#FAF8F4]'
                   : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
@@ -158,11 +131,24 @@ export function Navbar({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => onTabChange('come_funziona')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+              activeTab === 'come_funziona'
+                ? 'bg-[#18181B] text-[#FAF8F4]'
+                : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
+            }`}
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            Come funziona
+          </button>
+
           {user?.isAdmin && (
             <button
               type="button"
               onClick={() => onTabChange('admin')}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
                 activeTab === 'admin'
                   ? 'bg-[#E85D2A] text-white'
                   : 'text-[#C2410C] hover:bg-[#FFF1EB]'
@@ -272,54 +258,48 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Mobile navigation strip */}
+      {/* Clean Mobile Navigation */}
       <div className="flex items-center justify-around gap-1 border-t border-[#E6DFD3] bg-white px-2 py-1.5 lg:hidden">
         <button
           type="button"
           onClick={() => onTabChange('bacheca')}
-          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold ${
+          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
             activeTab === 'bacheca' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
           }`}
         >
           <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
           Bacheca
         </button>
+
+        {user && (
+          <button
+            type="button"
+            onClick={() => onTabChange('miei_lavori')}
+            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+              activeTab === 'miei_lavori' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
+            }`}
+          >
+            <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+            I Miei Lavori{myItemsCount > 0 ? ` (${myItemsCount})` : ''}
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={() => onTabChange('bros')}
-          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold ${
-            activeTab === 'bros' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
+          onClick={() => onTabChange('come_funziona')}
+          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+            activeTab === 'come_funziona' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
           }`}
         >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-          Bro
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Come funziona
         </button>
-        <button
-          type="button"
-          onClick={() => onTabChange(user ? 'miei_lavori' : 'come_funziona')}
-          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold ${
-            activeTab === 'miei_lavori' || activeTab === 'come_funziona'
-              ? 'bg-[#18181B] text-white'
-              : 'text-[#52525B]'
-          }`}
-        >
-          {user ? (
-            <>
-              <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-              Lavori{myItemsCount > 0 ? ` (${myItemsCount})` : ''}
-            </>
-          ) : (
-            <>
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              Come va
-            </>
-          )}
-        </button>
+
         {user?.isAdmin && (
           <button
             type="button"
             onClick={() => onTabChange('admin')}
-            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold ${
+            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold ${
               activeTab === 'admin' ? 'bg-[#E85D2A] text-white' : 'text-[#C2410C]'
             }`}
           >

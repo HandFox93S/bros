@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Camera, KeyRound, Loader2, Trash2, Wrench, X } from 'lucide-react'
 import { CATEGORIES, CATEGORY_MAP, CITIES, SIRACUSA_ZONES } from '../data/catalog'
 import type { FeeConfig, TaskCategory, UrgencyLevel } from '../types'
+import { calculateSplitFee, formatEur } from '../utils/fees'
 import { compressImageFile } from '../utils/image'
 import { CategoryIcon } from './CategoryIcon'
-import { SplitFeeTicket } from './SplitFeeTicket'
 
 export interface NewTaskPayload {
   title: string
@@ -450,13 +450,29 @@ export function PostTaskModal({
               ))}
             </div>
 
-            <SplitFeeTicket
-              basePrice={fixedPrice}
-              feeConfig={feeConfig}
-              activeRole="client"
-              compact
-              showPlatformTake={false}
-            />
+            {(() => {
+              const split = calculateSplitFee(fixedPrice, feeConfig)
+              return (
+                <div className="rounded-xl border border-[#E6DFD3] bg-white p-3.5 text-xs space-y-1.5">
+                  <div className="flex justify-between text-[#52525B]">
+                    <span>Compenso lavoro</span>
+                    <span className="font-mono-num font-semibold text-[#18181B]">
+                      {formatEur(split.basePrice)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#52525B]">
+                    <span>Costi di servizio</span>
+                    <span className="font-mono-num font-semibold text-[#18181B]">
+                      {formatEur(split.clientFee)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-[#F0EAE0] pt-1.5 text-sm font-bold text-[#18181B]">
+                    <span>Totale alla conferma</span>
+                    <span className="font-mono-num">{formatEur(split.clientTotal)}</span>
+                  </div>
+                </div>
+              )
+            })()}
           </div>
 
           {error && (

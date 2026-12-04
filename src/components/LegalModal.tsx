@@ -17,8 +17,8 @@ const CONTENT: Record<LegalDocType, { title: string; subtitle: string; sections:
         p: 'BROS opera come intermediario tecnologico che mette in contatto utenti privati/host ("Clienti") e prestatori indipendenti ("Bro") per incarichi locali a prezzo fisso. I Bro operano in autonomia come lavoratori autonomi (Partita IVA) o tramite prestazione occasionale nei limiti di legge.',
       },
       {
-        h: '2. Prezzo fisso e commissione equa 50/50',
-        p: 'Il prezzo base dell’incarico viene stabilito dal Cliente prima della pubblicazione. La commissione di servizio BROS viene ripartita esattamente al 50% tra Cliente e Bro ed è sempre mostrata in modo trasparente prima della conferma.',
+        h: '2. Prezzo fisso e costi di servizio',
+        p: 'Il prezzo dell’incarico viene stabilito dal Cliente prima della pubblicazione. Eventuali costi di servizio sono sempre indicati chiaramente nel riepilogo prima della conferma.',
       },
       {
         h: '3. Conferma incarico e cancellazioni',

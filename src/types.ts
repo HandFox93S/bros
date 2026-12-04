@@ -198,4 +198,4 @@ export interface AdminTaskRow {
   createdAt: string
 }
 
-export type AppTab = 'bacheca' | 'bros' | 'come_funziona' | 'miei_lavori' | 'profilo' | 'admin'
+export type AppTab = 'bacheca' | 'come_funziona' | 'miei_lavori' | 'profilo' | 'admin'
