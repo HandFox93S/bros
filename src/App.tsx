@@ -222,7 +222,6 @@ export default function App() {
         unreadCount={unreadCount}
         pendingBrosCount={stats.pendingBros}
         onUnreadChange={setUnreadCount}
-        onOpenLogin={() => setAuthModalState({ open: true, view: 'login' })}
         onOpenPostModal={handleOpenPostModal}
         onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
@@ -738,8 +737,21 @@ export default function App() {
                 <li>
                   <button
                     type="button"
-                    onClick={handleOpenPostModal}
+                    onClick={() =>
+                      user
+                        ? setActiveTab('profilo')
+                        : setAuthModalState({ open: true, view: 'login' })
+                    }
                     className="cursor-pointer font-semibold text-white hover:text-[#FDBA74]"
+                  >
+                    {user ? 'Il mio profilo' : 'Accedi al tuo account'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleOpenPostModal}
+                    className="cursor-pointer transition-colors hover:text-white"
                   >
                     Pubblica un annuncio
                   </button>

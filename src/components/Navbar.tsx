@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Briefcase, LayoutGrid, LogIn, Plus, Shield } from 'lucide-react'
+import { Bell, Briefcase, LayoutGrid, Plus, Shield } from 'lucide-react'
 import { api } from '../lib/api'
 import type { AppTab, AuthUser, NotificationItem } from '../types'
 
@@ -10,7 +10,6 @@ interface NavbarProps {
   unreadCount: number
   pendingBrosCount: number
   onUnreadChange: (count: number) => void
-  onOpenLogin: () => void
   onOpenPostModal: () => void
   onOpenTaskFromNotification: (taskId: string) => void
   myItemsCount: number
@@ -23,7 +22,6 @@ export function Navbar({
   unreadCount,
   pendingBrosCount,
   onUnreadChange,
-  onOpenLogin,
   onOpenPostModal,
   onOpenTaskFromNotification,
   myItemsCount,
@@ -146,19 +144,8 @@ export function Navbar({
           </nav>
         )}
 
-        {/* Right controls: Accedi / Profilo + Pubblica annuncio */}
+        {/* Right controls: Profilo/Notifiche (if logged in) + Pubblica annuncio */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-          {!user && (
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:px-3.5 sm:text-sm"
-            >
-              <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-              Accedi
-            </button>
-          )}
-
           {user && (
             <>
               <div className="relative" ref={dropdownRef}>
