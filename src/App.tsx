@@ -6,11 +6,7 @@ import {
   MapPin,
   Plus,
   RefreshCw,
-  Scale,
   Search,
-  ShieldCheck,
-  Users,
-  Zap,
 } from 'lucide-react'
 import { AdminDashboardView } from './components/AdminDashboardView'
 import { AuthModal } from './components/AuthModal'
@@ -217,8 +213,6 @@ export default function App() {
     triggerToast('Tariffa globale 50/50 salvata!')
   }
 
-  const heroExampleSplit = calculateSplitFee(65, feeConfig)
-
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#18181B]">
       <Navbar
@@ -233,171 +227,106 @@ export default function App() {
         myItemsCount={myTasks.length}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {activeTab === 'bacheca' && (
-          <div className="space-y-6">
-            {/* Consumer Hero */}
-            <section className="bros-grid-bg relative overflow-hidden rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-xs sm:p-8">
-              <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7 space-y-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1EB] px-3 py-1 text-xs font-bold text-[#C2410C] border border-[#FDBA74]/70">
-                      <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                      Siracusa, Ortigia & Provincia
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#15803D] border border-[#BBF7D0]">
-                      <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                      Commissione equa 50/50
-                    </span>
+          <div className="space-y-4">
+            {/* Compact Subito.it-style Search Header */}
+            <section className="rounded-2xl border border-[#E6DFD3] bg-white p-4 shadow-xs sm:p-5">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <h1 className="font-display text-xl font-extrabold tracking-tight text-[#18181B] sm:text-2xl">
+                    Annunci a prezzo fisso · <span className="text-[#E85D2A]">Siracusa</span>
+                  </h1>
+                  <p className="text-xs text-[#52525B]">
+                    Scegli un lavoro da svolgere o pubblica la tua richiesta in 60 secondi.
+                  </p>
+                </div>
+
+                <div className="flex flex-1 flex-col gap-2 sm:flex-row lg:max-w-2xl">
+                  <div className="relative flex-1">
+                    <Search
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cosa cerchi? Es. Ortigia, pulizie, IKEA, giardino..."
+                      aria-label="Cerca annunci"
+                      className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
+                    />
                   </div>
 
-                  <h1 className="font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-[#18181B] sm:text-5xl">
-                    Ti serve una mano oggi?{' '}
-                    <span className="text-[#E85D2A]">Fissi il prezzo, scegli il tuo Bro.</span>
-                  </h1>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 sm:flex-none">
+                      <MapPin
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
+                        aria-hidden="true"
+                      />
+                      <select
+                        aria-label="Filtra per zona di Siracusa"
+                        value={selectedZone}
+                        onChange={(e) => setSelectedZone(e.target.value)}
+                        className="w-full cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
+                      >
+                        <option value="Tutte le zone">Tutta Siracusa</option>
+                        {SIRACUSA_ZONES.map((z) => (
+                          <option key={z} value={z}>
+                            {z}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                  <p className="max-w-xl text-sm leading-relaxed text-[#52525B] sm:text-base">
-                    Pulizie turnover per case vacanza a Ortigia, montaggio mobili, giardinaggio,
-                    piccola idraulica e riparazioni. Pubblica con foto e prezzo fisso: zero caos,
-                    profili con recensioni e fee divisa <strong>50/50</strong>.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
                       onClick={handleOpenPostModal}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B]"
+                      className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#CF4B1B] sm:inline-flex"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
-                      Pubblica un lavoro
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('bros')}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4C9B8] bg-[#FAF8F4] px-4 py-3 text-sm font-bold text-[#18181B] transition-colors hover:border-[#18181B]"
-                    >
-                      <Users className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
-                      Scopri i Bro ({stats.totalBros})
+                      Pubblica
                     </button>
                   </div>
                 </div>
+              </div>
 
-                {/* Consumer 50/50 Transparency Card */}
-                <div className="lg:col-span-5">
-                  <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-5 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
-                        Chiarezza 50/50 su ogni lavoro
-                      </span>
-                      <span className="font-mono-num rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-bold text-[#FAF8F4]">
-                        Es. € 65
-                      </span>
-                    </div>
-
-                    <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[#E6DFD3]">
-                      <div className="w-1/2 bg-[#E85D2A]" />
-                      <div className="w-0.5 bg-[#FAF8F4]" />
-                      <div className="w-1/2 bg-[#15803D]" />
-                    </div>
-
-                    <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-                      <div className="rounded-xl border border-[#E6DFD3] bg-white p-3">
-                        <p className="text-[11px] font-semibold text-[#52525B]">Chi pubblica</p>
-                        <p className="mt-0.5 font-mono-num text-lg font-extrabold text-[#18181B]">
-                          {formatEur(heroExampleSplit.clientTotal)}
-                        </p>
-                        <p className="font-mono-num text-[11px] font-semibold text-[#C2410C]">
-                          + {formatEur(heroExampleSplit.clientFee)} protezione
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[#E6DFD3] bg-white p-3">
-                        <p className="text-[11px] font-semibold text-[#52525B]">Bro che lavora</p>
-                        <p className="mt-0.5 font-mono-num text-lg font-extrabold text-[#15803D]">
-                          {formatEur(heroExampleSplit.broNetPayout)}
-                        </p>
-                        <p className="font-mono-num text-[11px] font-semibold text-[#15803D]">
-                          − {formatEur(heroExampleSplit.broFee)} servizio
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between text-xs text-[#52525B]">
-                      <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
-                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        WhatsApp sbloccato solo a conferma
-                      </span>
+              {/* Compact Category Strip + Inline Filters */}
+              <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[#F0EAE0] pt-3.5">
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('all')}
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      selectedCategory === 'all'
+                        ? 'border-[#18181B] bg-[#18181B] text-white'
+                        : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                    }`}
+                  >
+                    Tutti
+                  </button>
+                  {CATEGORIES.map((cat) => {
+                    const active = selectedCategory === cat.id
+                    return (
                       <button
+                        key={cat.id}
                         type="button"
-                        onClick={() => setActiveTab('come_funziona')}
-                        className="cursor-pointer font-bold text-[#E85D2A] hover:underline"
+                        onClick={() => setSelectedCategory(cat.id)}
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                          active
+                            ? 'border-[#E85D2A] bg-[#FFF1EB] text-[#C2410C]'
+                            : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                        }`}
                       >
-                        Come funziona →
+                        <CategoryIcon category={cat.id} className="h-3.5 w-3.5" />
+                        {cat.shortLabel}
                       </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Category filter strip */}
-            <section aria-label="Filtri categoria">
-              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
-                    selectedCategory === 'all'
-                      ? 'border-[#18181B] bg-[#18181B] text-white'
-                      : 'border-[#E6DFD3] bg-white text-[#52525B] hover:border-[#D4C9B8] hover:text-[#18181B]'
-                  }`}
-                >
-                  Tutte le categorie
-                </button>
-                {CATEGORIES.map((cat) => {
-                  const active = selectedCategory === cat.id
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
-                        active
-                          ? 'border-[#E85D2A] bg-[#FFF1EB] text-[#C2410C]'
-                          : 'border-[#E6DFD3] bg-white text-[#52525B] hover:border-[#D4C9B8] hover:text-[#18181B]'
-                      }`}
-                    >
-                      <CategoryIcon category={cat.id} className="h-3.5 w-3.5" />
-                      {cat.shortLabel}
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-
-            {/* Search + City + Siracusa Zone + Urgency + Sort */}
-            <section className="flex flex-col gap-3 rounded-2xl border border-[#E6DFD3] bg-white p-3.5">
-              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-                <div className="relative flex-1">
-                  <Search
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cerca: Ortigia, IKEA, casa vacanza, Fontane Bianche, siepe..."
-                    aria-label="Cerca annunci"
-                    className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
-                  />
+                    )
+                  })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <MapPin
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
-                      aria-hidden="true"
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <select
                       aria-label="Filtra per città"
                       value={selectedCity}
@@ -405,7 +334,7 @@ export default function App() {
                         setSelectedCity(e.target.value)
                         setSelectedZone('Tutte le zone')
                       }}
-                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
+                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-[#18181B]"
                     >
                       {CITIES.map((city) => (
                         <option key={city} value={city}>
@@ -413,96 +342,70 @@ export default function App() {
                         </option>
                       ))}
                     </select>
+
+                    <select
+                      aria-label="Filtra per urgenza"
+                      value={selectedUrgency}
+                      onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
+                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-[#18181B]"
+                    >
+                      <option value="all">Quando: tutti</option>
+                      <option value="oggi">Oggi</option>
+                      <option value="entro_48h">Entro 48 ore</option>
+                      <option value="weekend">Weekend</option>
+                      <option value="flessibile">Flessibile</option>
+                    </select>
+
+                    <div className="relative">
+                      <ArrowUpDown
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#52525B]"
+                        aria-hidden="true"
+                      />
+                      <select
+                        aria-label="Ordina annunci"
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] py-1.5 pl-7 pr-3 text-xs font-semibold text-[#18181B]"
+                      >
+                        <option value="newest">Più recenti</option>
+                        <option value="urgent">Più urgenti</option>
+                        <option value="price_desc">Prezzo decrescente</option>
+                        <option value="price_asc">Prezzo crescente</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowOnlyOpen((v) => !v)}
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        showOnlyOpen
+                          ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
+                          : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                      }`}
+                    >
+                      Solo aperti
+                    </button>
                   </div>
 
-                  {(selectedCity === 'Siracusa' || selectedCity === 'Tutte le città') && (
-                    <select
-                      aria-label="Filtra per zona di Siracusa"
-                      value={selectedZone}
-                      onChange={(e) => setSelectedZone(e.target.value)}
-                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-bold text-[#18181B]"
+                  <div className="flex items-center gap-2 text-xs text-[#52525B]">
+                    <span className="font-mono-num font-semibold text-[#18181B]">
+                      {tasks.length} {tasks.length === 1 ? 'annuncio' : 'annunci'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void loadTasks()}
+                      aria-label="Aggiorna bacheca"
+                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] p-1.5 text-[#52525B] hover:text-[#18181B]"
                     >
-                      <option value="Tutte le zone">Tutte le zone</option>
-                      {SIRACUSA_ZONES.map((z) => (
-                        <option key={z} value={z}>
-                          {z}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  <select
-                    aria-label="Filtra per urgenza"
-                    value={selectedUrgency}
-                    onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
-                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-bold text-[#18181B]"
-                  >
-                    <option value="all">Qualsiasi tempistica</option>
-                    <option value="oggi">Urgente oggi</option>
-                    <option value="entro_48h">Entro 48 ore</option>
-                    <option value="weekend">Questo weekend</option>
-                    <option value="flessibile">Flessibile</option>
-                  </select>
-
-                  <div className="relative">
-                    <ArrowUpDown
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
-                      aria-hidden="true"
-                    />
-                    <select
-                      aria-label="Ordina annunci"
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
-                    >
-                      <option value="newest">Più recenti</option>
-                      <option value="urgent">Più urgenti</option>
-                      <option value="price_desc">Prezzo più alto</option>
-                      <option value="price_asc">Prezzo più basso</option>
-                    </select>
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${loadingTasks ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowOnlyOpen((v) => !v)}
-                    className={`cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
-                      showOnlyOpen
-                        ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
-                        : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
-                    }`}
-                  >
-                    Solo aperti
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void loadTasks()}
-                    aria-label="Aggiorna bacheca"
-                    title="Aggiorna bacheca"
-                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] p-2.5 text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]"
-                  >
-                    <RefreshCw
-                      className={`h-4 w-4 ${loadingTasks ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
                 </div>
               </div>
             </section>
-
-            {/* Count line */}
-            <div className="flex items-center justify-between px-1 text-xs text-[#52525B]">
-              <span>
-                {selectedZone !== 'Tutte le zone'
-                  ? `Zona selezionata: ${selectedZone}`
-                  : selectedCity !== 'Tutte le città'
-                    ? `Città: ${selectedCity}`
-                    : 'Annunci attivi a Siracusa e provincia'}
-              </span>
-              <span className="font-mono-num font-semibold text-[#18181B]">
-                {tasks.length} {tasks.length === 1 ? 'annuncio' : 'annunci'}
-              </span>
-            </div>
 
             {/* Tasks Grid */}
             {loadingTasks && tasks.length === 0 ? (
