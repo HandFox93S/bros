@@ -222,7 +222,6 @@ export default function App() {
         onUnreadChange={setUnreadCount}
         onOpenLogin={() => setAuthModalState({ open: true, view: 'login' })}
         onOpenBroRegister={() => setAuthModalState({ open: true, view: 'register_bro' })}
-        onOpenPostModal={handleOpenPostModal}
         onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
       />
@@ -230,17 +229,36 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {activeTab === 'bacheca' && (
           <div className="space-y-6">
-            {/* Compact Siracusa Search & Filter Header */}
-            <section className="rounded-2xl border border-[#E6DFD3] bg-white p-4 shadow-xs sm:p-5">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="font-display text-xl font-extrabold tracking-tight text-[#18181B] sm:text-2xl">
-                    Annunci a prezzo fisso · <span className="text-[#E85D2A]">Siracusa</span>
+            {/* Compact Hero with Primary "Pubblica" CTA */}
+            {(!user || user.role !== 'bro' || user.isAdmin) && (
+              <section className="bros-grid-bg flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#E6DFD3] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
+                <div className="max-w-xl">
+                  <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#18181B] sm:text-3xl">
+                    Ti serve una mano a <span className="text-[#E85D2A]">Siracusa</span>?
                   </h1>
-                  <p className="text-xs text-[#52525B]">
-                    Scegli un lavoro aperto o pubblica la tua richiesta in 60 secondi.
+                  <p className="mt-1 text-sm text-[#52525B]">
+                    Montaggio mobili, pulizie casa vacanza, giardinaggio e riparazioni: pubblica la
+                    tua richiesta e scegli un Bro verificato.
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenPostModal}
+                  className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B] sm:w-auto"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Pubblica un annuncio
+                </button>
+              </section>
+            )}
+
+            {/* Bacheca Search & Filters */}
+            <section className="rounded-2xl border border-[#E6DFD3] bg-white p-4 shadow-xs sm:p-5">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-[#18181B]">
+                  Annunci a Siracusa
+                </h2>
 
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row lg:max-w-2xl">
                   <div className="relative flex-1">
@@ -258,37 +276,24 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1 sm:flex-none">
-                      <MapPin
-                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
-                        aria-hidden="true"
-                      />
-                      <select
-                        aria-label="Filtra per zona di Siracusa"
-                        value={selectedZone}
-                        onChange={(e) => setSelectedZone(e.target.value)}
-                        className="w-full cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
-                      >
-                        <option value="Tutte le zone">Tutta Siracusa</option>
-                        {SIRACUSA_ZONES.map((z) => (
-                          <option key={z} value={z}>
-                            {z}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {(!user || user.role !== 'bro' || user.isAdmin) && (
-                      <button
-                        type="button"
-                        onClick={handleOpenPostModal}
-                        className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#CF4B1B] sm:inline-flex"
-                      >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        Pubblica
-                      </button>
-                    )}
+                  <div className="relative sm:w-48">
+                    <MapPin
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label="Filtra per zona di Siracusa"
+                      value={selectedZone}
+                      onChange={(e) => setSelectedZone(e.target.value)}
+                      className="w-full cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
+                    >
+                      <option value="Tutte le zone">Tutta Siracusa</option>
+                      {SIRACUSA_ZONES.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

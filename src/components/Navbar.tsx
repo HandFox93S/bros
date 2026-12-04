@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Briefcase, LayoutGrid, LogIn, Plus, Shield, Wrench } from 'lucide-react'
+import { Bell, Briefcase, LayoutGrid, LogIn, Shield } from 'lucide-react'
 import { api } from '../lib/api'
 import type { AppTab, AuthUser, NotificationItem } from '../types'
 
@@ -12,7 +12,6 @@ interface NavbarProps {
   onUnreadChange: (count: number) => void
   onOpenLogin: () => void
   onOpenBroRegister: () => void
-  onOpenPostModal: () => void
   onOpenTaskFromNotification: (taskId: string) => void
   myItemsCount: number
 }
@@ -26,7 +25,6 @@ export function Navbar({
   onUnreadChange,
   onOpenLogin,
   onOpenBroRegister,
-  onOpenPostModal,
   onOpenTaskFromNotification,
   myItemsCount,
 }: NavbarProps) {
@@ -65,7 +63,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E6DFD3] bg-[#FAF8F4]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
         {/* Clean Brand mark */}
         <button
           type="button"
@@ -86,22 +84,22 @@ export function Navbar({
           </span>
         </button>
 
-        {/* Desktop Navigation */}
-        <nav aria-label="Navigazione principale" className="hidden items-center gap-1 lg:flex">
-          <button
-            type="button"
-            onClick={() => onTabChange('bacheca')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'bacheca'
-                ? 'bg-[#18181B] text-[#FAF8F4]'
-                : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
-            }`}
-          >
-            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-            Bacheca
-          </button>
+        {/* Desktop Navigation (shown cleanly when logged in) */}
+        {user && (
+          <nav aria-label="Navigazione principale" className="hidden items-center gap-1 lg:flex">
+            <button
+              type="button"
+              onClick={() => onTabChange('bacheca')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                activeTab === 'bacheca'
+                  ? 'bg-[#18181B] text-[#FAF8F4]'
+                  : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              Bacheca
+            </button>
 
-          {user && (
             <button
               type="button"
               onClick={() => onTabChange('miei_lavori')}
@@ -125,144 +123,133 @@ export function Navbar({
                 </span>
               )}
             </button>
-          )}
 
-          {user?.isAdmin && (
-            <button
-              type="button"
-              onClick={() => onTabChange('admin')}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
-                activeTab === 'admin'
-                  ? 'bg-[#E85D2A] text-white'
-                  : 'text-[#C2410C] hover:bg-[#FFF1EB]'
-              }`}
-            >
-              <Shield className="h-4 w-4" aria-hidden="true" />
-              Admin
-              {pendingBrosCount > 0 && (
-                <span className="rounded-full bg-[#18181B] px-1.5 py-0.5 font-mono-num text-[10px] text-white">
-                  {pendingBrosCount}
-                </span>
-              )}
-            </button>
-          )}
-        </nav>
-
-        {/* Right controls */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {!user && (
-            <button
-              type="button"
-              onClick={onOpenBroRegister}
-              className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBF7D0] bg-[#ECFDF3] px-3 py-2 text-xs font-bold text-[#15803D] transition-colors hover:bg-[#DCFCE7] md:inline-flex"
-            >
-              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-              Diventa un Bro
-            </button>
-          )}
-
-          {user && (
-            <div className="relative" ref={dropdownRef}>
+            {user.isAdmin && (
               <button
                 type="button"
-                onClick={toggleNotifications}
-                aria-label="Notifiche"
-                className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E6DFD3] bg-white text-[#52525B] transition-colors hover:border-[#18181B] hover:text-[#18181B] sm:h-10 sm:w-10"
+                onClick={() => onTabChange('admin')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  activeTab === 'admin'
+                    ? 'bg-[#E85D2A] text-white'
+                    : 'text-[#C2410C] hover:bg-[#FFF1EB]'
+                }`}
               >
-                <Bell className="h-4 w-4" aria-hidden="true" />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E85D2A] px-1 font-mono-num text-[10px] font-bold text-white">
-                    {unreadCount}
+                <Shield className="h-4 w-4" aria-hidden="true" />
+                Admin
+                {pendingBrosCount > 0 && (
+                  <span className="rounded-full bg-[#18181B] px-1.5 py-0.5 font-mono-num text-[10px] text-white">
+                    {pendingBrosCount}
                   </span>
                 )}
               </button>
+            )}
+          </nav>
+        )}
 
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[#E6DFD3] bg-white shadow-xl">
-                  <div className="border-b border-[#F0EAE0] bg-[#FAF8F4] px-4 py-2.5">
-                    <p className="text-xs font-bold text-[#18181B]">Notifiche</p>
-                  </div>
-                  <div className="max-h-80 overflow-y-auto divide-y divide-[#F0EAE0]">
-                    {loadingNotif ? (
-                      <p className="p-4 text-center text-xs text-[#71717A]">Caricamento...</p>
-                    ) : notifications.length === 0 ? (
-                      <p className="p-5 text-center text-xs text-[#71717A]">
-                        Nessuna notifica ancora.
-                      </p>
-                    ) : (
-                      notifications.map((n) => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={() => {
-                            setNotifOpen(false)
-                            if (n.taskId) onOpenTaskFromNotification(n.taskId)
-                            else if (n.type === 'bro_kyc_pending' && user.isAdmin) {
-                              onTabChange('admin')
-                            }
-                          }}
-                          className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors hover:bg-[#FAF8F4] ${
-                            !n.isRead ? 'bg-[#FFF1EB]/40' : ''
-                          }`}
-                        >
-                          <p className="text-xs font-bold text-[#18181B]">{n.title}</p>
-                          <p className="mt-0.5 text-xs text-[#52525B] line-clamp-2">{n.body}</p>
-                          <p className="mt-1 text-[10px] text-[#71717A]">{n.createdAt}</p>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {user ? (
-            <button
-              type="button"
-              onClick={() => onTabChange('profilo')}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2 py-1 shadow-xs transition-colors sm:px-2.5 sm:py-1.5 ${
-                activeTab === 'profilo'
-                  ? 'border-[#18181B] bg-[#18181B] text-white'
-                  : 'border-[#E6DFD3] bg-white text-[#18181B] hover:border-[#18181B]'
-              }`}
-            >
-              <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white sm:h-7 sm:w-7 sm:text-xs"
-                style={{ backgroundColor: user.avatarBg }}
+        {/* Right simplified controls */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {!user && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenBroRegister}
+                className="cursor-pointer text-xs font-bold text-[#52525B] transition-colors hover:text-[#18181B] sm:text-sm"
               >
-                {user.initials}
-              </span>
-              <span className="hidden max-w-[96px] truncate text-xs font-bold sm:inline">
-                {user.name.split(' ')[0]}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-2.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:px-3.5 sm:py-2.5"
-            >
-              <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-              <span>Accedi</span>
-            </button>
+                Diventa un Bro
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:text-sm"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+                Accedi
+              </button>
+            </>
           )}
 
-          {(!user || user.role !== 'bro' || user.isAdmin) && (
-            <button
-              type="button"
-              onClick={onOpenPostModal}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#E85D2A] px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] sm:gap-1.5 sm:px-3.5 sm:py-2.5 sm:text-sm"
-            >
-              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Pubblica lavoro</span>
-              <span className="sm:hidden">Pubblica</span>
-            </button>
+          {user && (
+            <>
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={toggleNotifications}
+                  aria-label="Notifiche"
+                  className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E6DFD3] bg-white text-[#52525B] transition-colors hover:border-[#18181B] hover:text-[#18181B] sm:h-10 sm:w-10"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E85D2A] px-1 font-mono-num text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[#E6DFD3] bg-white shadow-xl">
+                    <div className="border-b border-[#F0EAE0] bg-[#FAF8F4] px-4 py-2.5">
+                      <p className="text-xs font-bold text-[#18181B]">Notifiche</p>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto divide-y divide-[#F0EAE0]">
+                      {loadingNotif ? (
+                        <p className="p-4 text-center text-xs text-[#71717A]">Caricamento...</p>
+                      ) : notifications.length === 0 ? (
+                        <p className="p-5 text-center text-xs text-[#71717A]">
+                          Nessuna notifica ancora.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false)
+                              if (n.taskId) onOpenTaskFromNotification(n.taskId)
+                              else if (n.type === 'bro_kyc_pending' && user.isAdmin) {
+                                onTabChange('admin')
+                              }
+                            }}
+                            className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors hover:bg-[#FAF8F4] ${
+                              !n.isRead ? 'bg-[#FFF1EB]/40' : ''
+                            }`}
+                          >
+                            <p className="text-xs font-bold text-[#18181B]">{n.title}</p>
+                            <p className="mt-0.5 text-xs text-[#52525B] line-clamp-2">{n.body}</p>
+                            <p className="mt-1 text-[10px] text-[#71717A]">{n.createdAt}</p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onTabChange('profilo')}
+                className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2 py-1 shadow-xs transition-colors sm:px-2.5 sm:py-1.5 ${
+                  activeTab === 'profilo'
+                    ? 'border-[#18181B] bg-[#18181B] text-white'
+                    : 'border-[#E6DFD3] bg-white text-[#18181B] hover:border-[#18181B]'
+                }`}
+              >
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white sm:h-7 sm:w-7 sm:text-xs"
+                  style={{ backgroundColor: user.avatarBg }}
+                >
+                  {user.initials}
+                </span>
+                <span className="hidden max-w-[100px] truncate text-xs font-bold sm:inline">
+                  {user.name.split(' ')[0]}
+                </span>
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {/* Mobile Nav Strip (only shown if logged in to switch between Bacheca / Miei Lavori / Admin) */}
+      {/* Mobile Nav Strip (when logged in) */}
       {user && (
         <div className="flex items-center justify-around gap-1 border-t border-[#E6DFD3] bg-white px-2 py-1.5 lg:hidden">
           <button
