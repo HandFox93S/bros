@@ -1,4 +1,6 @@
 export type UserRole = 'client' | 'bro' | 'both'
+export type BroType = 'persona' | 'azienda'
+export type VerificationStatus = 'none' | 'pending' | 'approved' | 'rejected'
 
 export type TaskCategory =
   | 'montaggio'
@@ -52,10 +54,19 @@ export interface AuthUser {
   fiscalType: 'occasionale' | 'piva'
   hasOwnTools: boolean
   zonesCovered: string
+  broType: BroType
+  companyName: string
+  vatNumber: string
+  verificationStatus: VerificationStatus
+  verificationNote: string
+  hasIdDocument: boolean
+  accountStatus: 'active' | 'suspended'
 }
 
 export interface PlatformStats {
   totalBros: number
+  pendingBros: number
+  totalClients: number
   totalUsers: number
   totalTasks: number
   openTasks: number
@@ -67,19 +78,19 @@ export interface PlatformStats {
 export interface BroDirectoryItem {
   id: string
   name: string
+  contactPerson: string
   initials: string
   avatarBg: string
   city: string
-  neighborhood: string
   specialty: string
   bio: string
   verified: boolean
   rating: number
   ratingCount: number
   completedJobs: number
-  fiscalType: 'occasionale' | 'piva'
+  broType: BroType
+  companyName: string
   hasOwnTools: boolean
-  zonesCovered: string
 }
 
 export interface BroSummary {
@@ -88,13 +99,13 @@ export interface BroSummary {
   initials: string
   avatarBg: string
   city: string
-  neighborhood?: string
   rating: number
   completedJobs: number
   verified: boolean
   specialty: string
   bio: string
-  fiscalType?: 'occasionale' | 'piva'
+  broType: BroType
+  companyName: string
   hasOwnTools?: boolean
   phone?: string
 }
@@ -168,20 +179,37 @@ export interface NotificationItem {
   createdAt: string
 }
 
-export interface AdminUserRow {
+export interface AdminBroRow {
   id: string
   name: string
   email: string
   phone: string
-  role: string
-  city: string
   neighborhood: string
   specialty: string
+  bio: string
   verified: boolean
-  isAdmin: boolean
   rating: number
   completedJobs: number
-  fiscalType: string
+  broType: BroType
+  companyName: string
+  vatNumber: string
+  verificationStatus: VerificationStatus
+  verificationNote: string
+  idDocumentFront: string
+  idDocumentBack: string
+  accountStatus: 'active' | 'suspended'
+  createdAt: string
+}
+
+export interface AdminClientRow {
+  id: string
+  name: string
+  email: string
+  phone: string
+  neighborhood: string
+  isAdmin: boolean
+  tasksPosted: number
+  accountStatus: 'active' | 'suspended'
   createdAt: string
 }
 
@@ -198,4 +226,4 @@ export interface AdminTaskRow {
   createdAt: string
 }
 
-export type AppTab = 'bacheca' | 'come_funziona' | 'miei_lavori' | 'profilo' | 'admin'
+export type AppTab = 'bacheca' | 'miei_lavori' | 'profilo' | 'admin'

@@ -1,8 +1,10 @@
 import type {
+  AdminBroRow,
+  AdminClientRow,
   AdminTaskRow,
-  AdminUserRow,
   AuthUser,
   BroDirectoryItem,
+  BroType,
   FeeConfig,
   NotificationItem,
   PlatformStats,
@@ -10,7 +12,6 @@ import type {
   TaskDetail,
   TaskSummary,
   UrgencyLevel,
-  UserRole,
 } from '../types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -40,23 +41,37 @@ export const api = {
     }>('/api/bootstrap')
   },
 
-  register(payload: {
+  registerClient(payload: {
     name: string
     email: string
     phone: string
     password: string
-    role: UserRole
-    city: string
     neighborhood: string
-    specialty?: string
-    bio?: string
-    fiscalType?: 'occasionale' | 'piva'
-    hasOwnTools?: boolean
-    zonesCovered?: string
   }) {
     return request<{ user: AuthUser }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, role: 'client' }),
+    })
+  },
+
+  registerBro(payload: {
+    name: string
+    email: string
+    phone: string
+    password: string
+    neighborhood: string
+    broType: BroType
+    companyName?: string
+    vatNumber?: string
+    specialty: string
+    bio?: string
+    hasOwnTools: boolean
+    idDocumentFront: string
+    idDocumentBack?: string
+  }) {
+    return request<{ user: AuthUser }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, role: 'bro' }),
     })
   },
 
@@ -74,14 +89,12 @@ export const api = {
   updateProfile(payload: {
     name: string
     phone: string
-    role: UserRole
-    city: string
     neighborhood: string
-    specialty: string
-    bio: string
-    fiscalType: 'occasionale' | 'piva'
-    hasOwnTools: boolean
-    zonesCovered: string
+    specialty?: string
+    bio?: string
+    hasOwnTools?: boolean
+    companyName?: string
+    vatNumber?: string
   }) {
     return request<{ user: AuthUser }>('/api/me', {
       method: 'PATCH',
@@ -89,12 +102,15 @@ export const api = {
     })
   },
 
-  listBros(filters: { city?: string; q?: string }) {
-    const params = new URLSearchParams()
-    if (filters.city && filters.city !== 'Tutte le città') params.set('city', filters.city)
-    if (filters.q?.trim()) params.set('q', filters.q.trim())
-    const qs = params.toString()
-    return request<{ bros: BroDirectoryItem[] }>(`/api/bros${qs ? `?${qs}` : ''}`)
+  resubmitKyc(idDocumentFront: string, idDocumentBack?: string) {
+    return request<{ user: AuthUser }>('/api/me/kyc', {
+      method: 'POST',
+      body: JSON.stringify({ idDocumentFront, idDocumentBack }),
+    })
+  },
+
+  listBros() {
+    return request<{ bros: BroDirectoryItem[] }>('/api/bros')
   },
 
   listNotifications() {
@@ -106,21 +122,17 @@ export const api = {
   },
 
   listTasks(filters: {
-    city?: string
     zone?: string
     category?: string
     urgency?: string
-    open?: boolean
     sort?: string
     q?: string
     mine?: boolean
   }) {
     const params = new URLSearchParams()
-    if (filters.city && filters.city !== 'Tutte le città') params.set('city', filters.city)
     if (filters.zone && filters.zone !== 'Tutte le zone') params.set('zone', filters.zone)
     if (filters.category && filters.category !== 'all') params.set('category', filters.category)
     if (filters.urgency && filters.urgency !== 'all') params.set('urgency', filters.urgency)
-    if (filters.open) params.set('open', '1')
     if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort)
     if (filters.q?.trim()) params.set('q', filters.q.trim())
     if (filters.mine) params.set('mine', '1')
@@ -136,7 +148,6 @@ export const api = {
     title: string
     description: string
     category: TaskCategory
-    city: string
     neighborhood: string
     fixedPrice: number
     estimatedHours: number
@@ -199,13 +210,22 @@ export const api = {
   },
 
   getAdminOverview() {
-    return request<{ users: AdminUserRow[]; tasks: AdminTaskRow[] }>('/api/admin/overview')
+    return request<{ bros: AdminBroRow[]; clients: AdminClientRow[]; tasks: AdminTaskRow[] }>(
+      '/api/admin/overview',
+    )
   },
 
-  setUserVerified(userId: string, verified: boolean) {
-    return request<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/verify`, {
+  reviewBroKyc(broId: string, decision: 'approved' | 'rejected', note?: string) {
+    return request<{ ok: boolean }>(`/api/admin/bros/${encodeURIComponent(broId)}/review`, {
       method: 'PATCH',
-      body: JSON.stringify({ verified }),
+      body: JSON.stringify({ decision, note }),
+    })
+  },
+
+  setUserStatus(userId: string, status: 'active' | 'suspended') {
+    return request<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
     })
   },
 

@@ -3,19 +3,22 @@ import {
   ArrowRight,
   ArrowUpDown,
   BadgeCheck,
+  Building2,
   CheckCircle2,
   Loader2,
+  Lock,
   MapPin,
   Plus,
   RefreshCw,
   Search,
   Star,
+  User,
+  UserCheck,
   Wrench,
 } from 'lucide-react'
 import { AdminDashboardView } from './components/AdminDashboardView'
-import { AuthModal } from './components/AuthModal'
+import { AuthModal, type AuthModalInitialView } from './components/AuthModal'
 import { CategoryIcon } from './components/CategoryIcon'
-import { HowItWorksView } from './components/HowItWorksView'
 import { LegalModal, type LegalDocType } from './components/LegalModal'
 import { MyJobsView } from './components/MyJobsView'
 import { Navbar } from './components/Navbar'
@@ -23,7 +26,7 @@ import { PostTaskModal, type NewTaskPayload } from './components/PostTaskModal'
 import { ProfileView } from './components/ProfileView'
 import { TaskCard } from './components/TaskCard'
 import { TaskDetailModal } from './components/TaskDetailModal'
-import { CATEGORIES, CITIES, SIRACUSA_ZONES } from './data/catalog'
+import { CATEGORIES, SIRACUSA_ZONES } from './data/catalog'
 import { api } from './lib/api'
 import type {
   AppTab,
@@ -34,12 +37,13 @@ import type {
   TaskCategory,
   TaskSummary,
   UrgencyLevel,
-  UserRole,
 } from './types'
 import { DEFAULT_FEE_CONFIG } from './utils/fees'
 
 const EMPTY_STATS: PlatformStats = {
   totalBros: 0,
+  pendingBros: 0,
+  totalClients: 0,
   totalUsers: 0,
   totalTasks: 0,
   openTasks: 0,
@@ -61,14 +65,12 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('bacheca')
 
-  // Filters
+  // Siracusa-only filters
   const [selectedCategory, setSelectedCategory] = useState<TaskCategory | 'all'>('all')
-  const [selectedCity, setSelectedCity] = useState<string>('Tutte le città')
   const [selectedZone, setSelectedZone] = useState<string>('Tutte le zone')
   const [selectedUrgency, setSelectedUrgency] = useState<UrgencyLevel | 'all'>('all')
   const [sortBy, setSortBy] = useState<string>('newest')
   const [searchQuery, setSearchQuery] = useState('')
-  const [showOnlyOpen, setShowOnlyOpen] = useState(false)
 
   // Modals & UI feedback
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => {
@@ -79,11 +81,10 @@ export default function App() {
   const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null)
   const [authModalState, setAuthModalState] = useState<{
     open: boolean
-    mode: 'login' | 'register'
-    initialRole?: UserRole
+    view: AuthModalInitialView
     prompt?: string
     afterAuth?: 'post'
-  }>({ open: false, mode: 'register' })
+  }>({ open: false, view: 'choose' })
   const [toast, setToast] = useState<string | null>(null)
 
   const triggerToast = useCallback((message: string) => {
@@ -95,7 +96,7 @@ export default function App() {
 
   const loadBootstrap = useCallback(async () => {
     try {
-      const [data, brosRes] = await Promise.all([api.bootstrap(), api.listBros({})])
+      const [data, brosRes] = await Promise.all([api.bootstrap(), api.listBros()])
       setUser(data.user)
       setFeeConfig(data.feeConfig)
       setStats(data.stats)
@@ -111,11 +112,9 @@ export default function App() {
     try {
       const [boardRes, mineRes] = await Promise.all([
         api.listTasks({
-          city: selectedCity,
           zone: selectedZone,
           category: selectedCategory,
           urgency: selectedUrgency,
-          open: showOnlyOpen,
           sort: sortBy,
           q: searchQuery,
         }),
@@ -128,16 +127,7 @@ export default function App() {
     } finally {
       setLoadingTasks(false)
     }
-  }, [
-    selectedCity,
-    selectedZone,
-    selectedCategory,
-    selectedUrgency,
-    showOnlyOpen,
-    sortBy,
-    searchQuery,
-    triggerToast,
-  ])
+  }, [selectedZone, selectedCategory, selectedUrgency, sortBy, searchQuery, triggerToast])
 
   useEffect(() => {
     void loadBootstrap()
@@ -163,7 +153,7 @@ export default function App() {
 
   const handleShareTask = async (task: TaskSummary) => {
     const shareUrl = `${window.location.origin}/?annuncio=${encodeURIComponent(task.id)}`
-    const shareText = `Cerco un Bro a ${task.city} (${task.neighborhood}): ${task.title} — Compenso fisso € ${task.fixedPrice}. Candidati su BROS: ${shareUrl}`
+    const shareText = `Cerco un Bro a Siracusa (${task.neighborhood}): ${task.title} — Compenso fisso € ${task.fixedPrice}. Candidati su BROS: ${shareUrl}`
 
     try {
       if (navigator.share) {
@@ -181,11 +171,14 @@ export default function App() {
     if (!user) {
       setAuthModalState({
         open: true,
-        mode: 'register',
-        initialRole: 'client',
-        prompt: 'Crea un profilo gratuito in 20 secondi per pubblicare il tuo lavoro.',
+        view: 'register_client',
+        prompt: 'Crea il tuo account Cliente in 20 secondi per pubblicare il tuo annuncio.',
         afterAuth: 'post',
       })
+      return
+    }
+    if (user.role === 'bro' && !user.isAdmin) {
+      triggerToast('Sei connesso come Bro: per pubblicare lavori usa un account Cliente.')
       return
     }
     setIsPostModalOpen(true)
@@ -215,7 +208,7 @@ export default function App() {
   const handleSaveGlobalFeeConfig = async (nextConfig: FeeConfig) => {
     const res = await api.updateFeeConfig(nextConfig)
     setFeeConfig(res.feeConfig)
-    triggerToast('Tariffa globale 50/50 salvata!')
+    triggerToast('Tariffa globale salvata!')
   }
 
   return (
@@ -225,8 +218,10 @@ export default function App() {
         onTabChange={setActiveTab}
         user={user}
         unreadCount={unreadCount}
+        pendingBrosCount={stats.pendingBros}
         onUnreadChange={setUnreadCount}
-        onOpenAuth={() => setAuthModalState({ open: true, mode: 'login' })}
+        onOpenLogin={() => setAuthModalState({ open: true, view: 'login' })}
+        onOpenBroRegister={() => setAuthModalState({ open: true, view: 'register_bro' })}
         onOpenPostModal={handleOpenPostModal}
         onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
@@ -234,8 +229,8 @@ export default function App() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {activeTab === 'bacheca' && (
-          <div className="space-y-4">
-            {/* Compact Subito.it-style Search Header */}
+          <div className="space-y-6">
+            {/* Compact Siracusa Search & Filter Header */}
             <section className="rounded-2xl border border-[#E6DFD3] bg-white p-4 shadow-xs sm:p-5">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
@@ -243,7 +238,7 @@ export default function App() {
                     Annunci a prezzo fisso · <span className="text-[#E85D2A]">Siracusa</span>
                   </h1>
                   <p className="text-xs text-[#52525B]">
-                    Scegli un lavoro da svolgere o pubblica la tua richiesta in 60 secondi.
+                    Scegli un lavoro aperto o pubblica la tua richiesta in 60 secondi.
                   </p>
                 </div>
 
@@ -284,19 +279,21 @@ export default function App() {
                       </select>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleOpenPostModal}
-                      className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#CF4B1B] sm:inline-flex"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      Pubblica
-                    </button>
+                    {(!user || user.role !== 'bro' || user.isAdmin) && (
+                      <button
+                        type="button"
+                        onClick={handleOpenPostModal}
+                        className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#CF4B1B] sm:inline-flex"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Pubblica
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Compact Category Strip + Inline Filters */}
+              {/* All Category Filters Visible Without Scroll + Inline Sort/Urgency */}
               <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[#F0EAE0] pt-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -333,23 +330,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      aria-label="Filtra per città"
-                      value={selectedCity}
-                      onChange={(e) => {
-                        setSelectedCity(e.target.value)
-                        setSelectedZone('Tutte le zone')
-                      }}
-                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-[#18181B]"
-                    >
-                      {CITIES.map((city) => (
-                        <option key={city} value={city}>
-                          {city}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      aria-label="Filtra per urgenza"
+                      aria-label="Filtra per tempistica"
                       value={selectedUrgency}
                       onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
                       className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-[#18181B]"
@@ -378,23 +359,11 @@ export default function App() {
                         <option value="price_asc">Prezzo crescente</option>
                       </select>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowOnlyOpen((v) => !v)}
-                      className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                        showOnlyOpen
-                          ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
-                          : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
-                      }`}
-                    >
-                      Solo aperti
-                    </button>
                   </div>
 
                   <div className="flex items-center gap-2 text-xs text-[#52525B]">
                     <span className="font-mono-num font-semibold text-[#18181B]">
-                      {tasks.length} {tasks.length === 1 ? 'annuncio' : 'annunci'}
+                      {tasks.length} {tasks.length === 1 ? 'annuncio aperto' : 'annunci aperti'}
                     </span>
                     <button
                       type="button"
@@ -412,7 +381,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* Tasks Grid */}
+            {/* Open Tasks Grid */}
             {loadingTasks && tasks.length === 0 ? (
               <div className="flex items-center justify-center gap-2 rounded-3xl border border-[#E6DFD3] bg-white p-14 text-sm text-[#52525B]">
                 <Loader2 className="h-5 w-5 animate-spin text-[#E85D2A]" />
@@ -421,20 +390,18 @@ export default function App() {
             ) : tasks.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-[#D4C9B8] bg-white p-12 text-center">
                 <p className="font-display text-lg font-bold text-[#18181B]">
-                  Nessun annuncio trovato con questi filtri
+                  Nessun annuncio aperto trovato
                 </p>
                 <p className="mt-1 text-sm text-[#52525B]">
-                  Prova a rimuovere un filtro o pubblica tu il prossimo lavoro nella tua zona.
+                  Prova a rimuovere un filtro o pubblica tu il prossimo lavoro su Siracusa.
                 </p>
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory('all')
-                    setSelectedCity('Tutte le città')
                     setSelectedZone('Tutte le zone')
                     setSelectedUrgency('all')
                     setSearchQuery('')
-                    setShowOnlyOpen(false)
                   }}
                   className="mt-4 cursor-pointer rounded-xl bg-[#18181B] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#27272A]"
                 >
@@ -442,7 +409,7 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                 {tasks.map((task) => (
                   <TaskCard
                     key={task.id}
@@ -456,15 +423,68 @@ export default function App() {
               </div>
             )}
 
-            {/* Home Section 2: Bro disponibili */}
+            {/* Home Section 2: Come funziona (inline in bacheca!) */}
+            <section className="pt-2 space-y-3.5">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-[#18181B]">
+                  Come funziona BROS
+                </h2>
+                <p className="text-xs text-[#52525B]">
+                  Tre passaggi chiari, senza perdere tempo tra commenti e telefonate a vuoto.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {[
+                  {
+                    step: '01',
+                    icon: Plus,
+                    title: 'Pubblica a prezzo fisso',
+                    desc: 'Descrivi il lavoro, carica fino a 3 foto e scegli il compenso. Solo annunci reali e chiari su Siracusa.',
+                  },
+                  {
+                    step: '02',
+                    icon: UserCheck,
+                    title: 'Scegli un Bro verificato',
+                    desc: 'Persone comuni o aziende/installatori verificati con Carta d’Identità si candidano con orario confermato.',
+                  },
+                  {
+                    step: '03',
+                    icon: Lock,
+                    title: 'Conferma e coordina subito',
+                    desc: 'Alla conferma si sbloccano chat diretta e WhatsApp. A lavoro finito lasci la tua recensione.',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.step}
+                    className="rounded-2xl border border-[#E6DFD3] bg-white p-4 sm:p-5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF1EB] text-[#E85D2A]">
+                        <item.icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="font-mono-num text-lg font-extrabold text-[#E6DFD3]">
+                        {item.step}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-base font-bold text-[#18181B]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#52525B]">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Home Section 3: I nostri Bro verificati (Persona & Azienda) */}
             {featuredBros.length > 0 && (
-              <section className="pt-4 space-y-3.5">
+              <section className="pt-2 space-y-3.5">
                 <div>
                   <h2 className="font-display text-xl font-extrabold text-[#18181B]">
                     I nostri Bro
                   </h2>
                   <p className="text-xs text-[#52525B]">
-                    Profili con recensioni verificate pronti a rispondere ai tuoi annunci.
+                    Persone affidabili e aziende locali verificate con Carta d’Identità.
                   </p>
                 </div>
 
@@ -474,26 +494,50 @@ export default function App() {
                       key={bro.id}
                       className="flex flex-col justify-between rounded-2xl border border-[#E6DFD3] bg-white p-4"
                     >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
-                          style={{ backgroundColor: bro.avatarBg }}
-                        >
-                          {bro.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-[#18181B]">
-                            {bro.name}
-                            {bro.verified && (
-                              <BadgeCheck
-                                className="h-3.5 w-3.5 shrink-0 text-[#15803D]"
-                                aria-hidden="true"
-                              />
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+                            style={{ backgroundColor: bro.avatarBg }}
+                          >
+                            {bro.initials}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-[#18181B]">
+                              {bro.name}
+                              {bro.verified && (
+                                <BadgeCheck
+                                  className="h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </p>
+                            <p className="truncate text-[11px] font-semibold text-[#E85D2A]">
+                              {bro.specialty}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                              bro.broType === 'azienda'
+                                ? 'bg-[#FFF1EB] text-[#C2410C]'
+                                : 'bg-[#F3EFE7] text-[#3F3F46]'
+                            }`}
+                          >
+                            {bro.broType === 'azienda' ? (
+                              <>
+                                <Building2 className="h-3 w-3" aria-hidden="true" />
+                                Azienda / Installatore
+                              </>
+                            ) : (
+                              <>
+                                <User className="h-3 w-3" aria-hidden="true" />
+                                Persona
+                              </>
                             )}
-                          </p>
-                          <p className="truncate text-[11px] font-semibold text-[#E85D2A]">
-                            {bro.specialty}
-                          </p>
+                          </span>
                         </div>
                       </div>
 
@@ -516,54 +560,46 @@ export default function App() {
               </section>
             )}
 
-            {/* Home Section 3: Call to Action — Diventa un Bro */}
+            {/* Home Section 4: Call to Action — Diventa un Bro */}
             <section className="pt-2">
               <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-[#27272A] bg-[#18181B] p-6 text-[#FAF8F4] sm:flex-row sm:items-center sm:p-8">
                 <div className="max-w-xl space-y-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
                     <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                    Guadagna nella tua città
+                    Persone comuni & Aziende installatrici
                   </span>
                   <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Hai manualità o tempo libero? Diventa un Bro.
+                    Vuoi lavorare su Siracusa? Diventa un Bro.
                   </h2>
                   <p className="text-sm leading-relaxed text-[#D4D4D8]">
-                    Montaggio mobili, pulizie case vacanza, giardinaggio o piccole riparazioni:
-                    scegli solo i lavori a prezzo fisso che ti convengono e gestisci tutto dal
-                    telefono.
+                    Sia che tu sia un privato con manualità o un’azienda che installa e fa
+                    manutenzione: verifica il tuo profilo con Carta d’Identità e scegli solo i
+                    lavori a prezzo fisso che ti interessano.
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() =>
-                    user
+                    user && user.role === 'bro'
                       ? setActiveTab('profilo')
                       : setAuthModalState({
                           open: true,
-                          mode: 'register',
-                          initialRole: 'bro',
+                          view: 'register_bro',
                           prompt:
-                            'Registrati gratuitamente come Bro per ricevere lavori nella tua zona.',
+                            'Scegli se registrarti come Persona comune o Azienda / Installatore e carica la tua Carta d’Identità.',
                         })
                   }
                   className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
                 >
-                  {user ? 'Completa il tuo profilo Bro' : 'Diventa un Bro gratis'}
+                  {user && user.role === 'bro'
+                    ? 'Vai al tuo profilo Bro'
+                    : 'Diventa un Bro gratis'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </section>
           </div>
-        )}
-
-        {activeTab === 'come_funziona' && (
-          <HowItWorksView
-            onOpenPostModal={handleOpenPostModal}
-            onOpenRegister={() =>
-              setAuthModalState({ open: true, mode: 'register', initialRole: 'bro' })
-            }
-          />
         )}
 
         {activeTab === 'miei_lavori' && (
@@ -574,7 +610,7 @@ export default function App() {
             onSelectTask={(id) => handleSelectTask(id)}
             onShareTask={handleShareTask}
             onOpenPostModal={handleOpenPostModal}
-            onOpenAuth={() => setAuthModalState({ open: true, mode: 'login' })}
+            onOpenAuth={() => setAuthModalState({ open: true, view: 'login' })}
             onGoToBoard={() => setActiveTab('bacheca')}
           />
         )}
@@ -582,9 +618,10 @@ export default function App() {
         {activeTab === 'profilo' && user && (
           <ProfileView
             user={user}
-            onUpdated={(updated) => {
+            onUpdated={(updated, msg) => {
               setUser(updated)
-              triggerToast('Profilo aggiornato!')
+              triggerToast(msg)
+              void loadBootstrap()
             }}
             onLogout={handleLogout}
           />
@@ -604,14 +641,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Production Trust Footer */}
+      {/* Clean Footer */}
       <footer className="mt-12 border-t border-[#E6DFD3] bg-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#52525B] sm:flex-row sm:px-6">
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
-            <span>·</span>
-            <span>Lavoretti locali a prezzo fisso</span>
-          </div>
+          <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
@@ -634,13 +667,6 @@ export default function App() {
             >
               Sicurezza & DM 37/08
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('come_funziona')}
-              className="cursor-pointer font-semibold text-[#E85D2A] hover:underline"
-            >
-              Come funziona
-            </button>
           </div>
         </div>
       </footer>
@@ -653,7 +679,7 @@ export default function App() {
           feeConfig={feeConfig}
           onClose={() => handleSelectTask(null)}
           onRequireAuth={(msg) =>
-            setAuthModalState({ open: true, mode: 'register', initialRole: 'bro', prompt: msg })
+            setAuthModalState({ open: true, view: 'register_bro', prompt: msg })
           }
           onTaskMutated={(msg) => {
             triggerToast(msg)
@@ -674,29 +700,29 @@ export default function App() {
       {isPostModalOpen && (
         <PostTaskModal
           feeConfig={feeConfig}
-          defaultCity={user?.city ?? 'Siracusa'}
           defaultZone={user?.neighborhood ?? 'Ortigia'}
           onClose={() => setIsPostModalOpen(false)}
           onCreateTask={handleCreateTask}
         />
       )}
 
-      {/* Auth Modal */}
+      {/* Auth Modal (Distinct Client & Bro journeys) */}
       {authModalState.open && (
         <AuthModal
-          initialMode={authModalState.mode}
-          initialRole={authModalState.initialRole}
+          initialView={authModalState.view}
           promptMessage={authModalState.prompt}
-          onClose={() => setAuthModalState({ open: false, mode: 'register' })}
+          onClose={() => setAuthModalState({ open: false, view: 'choose' })}
           onAuthenticated={(authedUser, msg) => {
             setUser(authedUser)
-            const shouldOpenPost = authModalState.afterAuth === 'post'
-            setAuthModalState({ open: false, mode: 'register' })
+            const shouldOpenPost = authModalState.afterAuth === 'post' && authedUser.role !== 'bro'
+            setAuthModalState({ open: false, view: 'choose' })
             triggerToast(msg)
             void loadBootstrap()
             void loadTasks()
             if (shouldOpenPost) {
               setIsPostModalOpen(true)
+            } else if (authedUser.role === 'bro' && authedUser.verificationStatus === 'pending') {
+              setActiveTab('profilo')
             }
           }}
         />

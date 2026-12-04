@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Camera, KeyRound, Loader2, Trash2, Wrench, X } from 'lucide-react'
-import { CATEGORIES, CATEGORY_MAP, CITIES, SIRACUSA_ZONES } from '../data/catalog'
+import { CATEGORIES, CATEGORY_MAP, SIRACUSA_ZONES } from '../data/catalog'
 import type { FeeConfig, TaskCategory, UrgencyLevel } from '../types'
 import { calculateSplitFee, formatEur } from '../utils/fees'
 import { compressImageFile } from '../utils/image'
@@ -10,7 +10,6 @@ export interface NewTaskPayload {
   title: string
   description: string
   category: TaskCategory
-  city: string
   neighborhood: string
   fixedPrice: number
   estimatedHours: number
@@ -23,17 +22,13 @@ export interface NewTaskPayload {
 
 interface PostTaskModalProps {
   feeConfig: FeeConfig
-  defaultCity?: string
   defaultZone?: string
   onClose: () => void
   onCreateTask: (payload: NewTaskPayload) => Promise<void>
 }
 
-const POST_CITIES = CITIES.filter((c) => c !== 'Tutte le città')
-
 export function PostTaskModal({
   feeConfig,
-  defaultCity = 'Siracusa',
   defaultZone = 'Ortigia',
   onClose,
   onCreateTask,
@@ -41,7 +36,6 @@ export function PostTaskModal({
   const [category, setCategory] = useState<TaskCategory>('casa_vacanza')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [city, setCity] = useState(POST_CITIES.includes(defaultCity) ? defaultCity : 'Siracusa')
   const [neighborhood, setNeighborhood] = useState(defaultZone || 'Ortigia')
   const [fixedPrice, setFixedPrice] = useState(CATEGORY_MAP.casa_vacanza.defaultPrice)
   const [estimatedHours, setEstimatedHours] = useState(2)
@@ -108,8 +102,7 @@ export function PostTaskModal({
         title: title.trim(),
         description: description.trim(),
         category,
-        city,
-        neighborhood: neighborhood.trim() || 'Centro',
+        neighborhood: neighborhood.trim() || 'Ortigia',
         fixedPrice,
         estimatedHours,
         urgency,
@@ -283,53 +276,24 @@ export function PostTaskModal({
             </div>
           </div>
 
-          {/* Location & timing */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Location & timing (Siracusa only) */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="task-city" className="block text-xs font-bold text-[#18181B] mb-1">
-                Città
+              <label htmlFor="task-hood" className="block text-xs font-bold text-[#18181B] mb-1">
+                Zona (Siracusa)
               </label>
               <select
-                id="task-city"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                id="task-hood"
+                value={neighborhood}
+                onChange={(e) => setNeighborhood(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
               >
-                {POST_CITIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                {SIRACUSA_ZONES.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
                   </option>
                 ))}
               </select>
-            </div>
-
-            <div>
-              <label htmlFor="task-hood" className="block text-xs font-bold text-[#18181B] mb-1">
-                Zona / Quartiere
-              </label>
-              {city === 'Siracusa' ? (
-                <select
-                  id="task-hood"
-                  value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value)}
-                  className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-                >
-                  {SIRACUSA_ZONES.map((z) => (
-                    <option key={z} value={z}>
-                      {z}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="task-hood"
-                  type="text"
-                  value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value)}
-                  placeholder="Quartiere o zona"
-                  className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-                />
-              )}
             </div>
 
             <div>
@@ -340,7 +304,7 @@ export function PostTaskModal({
                 id="task-urgency"
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
-                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
               >
                 <option value="oggi">Urgente oggi</option>
                 <option value="entro_48h">Entro 48 ore</option>
@@ -351,14 +315,14 @@ export function PostTaskModal({
 
             <div>
               <label htmlFor="task-slot" className="block text-xs font-bold text-[#18181B] mb-1">
-                Fascia oraria preferita
+                Fascia oraria
               </label>
               <input
                 id="task-slot"
                 type="text"
                 value={preferredSlot}
                 onChange={(e) => setPreferredSlot(e.target.value)}
-                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
               />
             </div>
           </div>

@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Bell,
-  Briefcase,
-  HelpCircle,
-  LayoutGrid,
-  LogIn,
-  Plus,
-  Shield,
-} from 'lucide-react'
+import { Bell, Briefcase, LayoutGrid, LogIn, Plus, Shield, Wrench } from 'lucide-react'
 import { api } from '../lib/api'
 import type { AppTab, AuthUser, NotificationItem } from '../types'
 
@@ -16,8 +8,10 @@ interface NavbarProps {
   onTabChange: (tab: AppTab) => void
   user: AuthUser | null
   unreadCount: number
+  pendingBrosCount: number
   onUnreadChange: (count: number) => void
-  onOpenAuth: () => void
+  onOpenLogin: () => void
+  onOpenBroRegister: () => void
   onOpenPostModal: () => void
   onOpenTaskFromNotification: (taskId: string) => void
   myItemsCount: number
@@ -28,8 +22,10 @@ export function Navbar({
   onTabChange,
   user,
   unreadCount,
+  pendingBrosCount,
   onUnreadChange,
-  onOpenAuth,
+  onOpenLogin,
+  onOpenBroRegister,
   onOpenPostModal,
   onOpenTaskFromNotification,
   myItemsCount,
@@ -131,19 +127,6 @@ export function Navbar({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => onTabChange('come_funziona')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
-              activeTab === 'come_funziona'
-                ? 'bg-[#18181B] text-[#FAF8F4]'
-                : 'text-[#52525B] hover:bg-[#F3EFE7] hover:text-[#18181B]'
-            }`}
-          >
-            <HelpCircle className="h-4 w-4" aria-hidden="true" />
-            Come funziona
-          </button>
-
           {user?.isAdmin && (
             <button
               type="button"
@@ -156,12 +139,28 @@ export function Navbar({
             >
               <Shield className="h-4 w-4" aria-hidden="true" />
               Admin
+              {pendingBrosCount > 0 && (
+                <span className="rounded-full bg-[#18181B] px-1.5 py-0.5 font-mono-num text-[10px] text-white">
+                  {pendingBrosCount}
+                </span>
+              )}
             </button>
           )}
         </nav>
 
         {/* Right controls */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {!user && (
+            <button
+              type="button"
+              onClick={onOpenBroRegister}
+              className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBF7D0] bg-[#ECFDF3] px-3 py-2 text-xs font-bold text-[#15803D] transition-colors hover:bg-[#DCFCE7] md:inline-flex"
+            >
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              Diventa un Bro
+            </button>
+          )}
+
           {user && (
             <div className="relative" ref={dropdownRef}>
               <button
@@ -188,7 +187,7 @@ export function Navbar({
                       <p className="p-4 text-center text-xs text-[#71717A]">Caricamento...</p>
                     ) : notifications.length === 0 ? (
                       <p className="p-5 text-center text-xs text-[#71717A]">
-                        Nessuna notifica ancora. Ti avviseremo qui per nuove candidature e messaggi.
+                        Nessuna notifica ancora.
                       </p>
                     ) : (
                       notifications.map((n) => (
@@ -198,6 +197,9 @@ export function Navbar({
                           onClick={() => {
                             setNotifOpen(false)
                             if (n.taskId) onOpenTaskFromNotification(n.taskId)
+                            else if (n.type === 'bro_kyc_pending' && user.isAdmin) {
+                              onTabChange('admin')
+                            }
                           }}
                           className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors hover:bg-[#FAF8F4] ${
                             !n.isRead ? 'bg-[#FFF1EB]/40' : ''
@@ -238,7 +240,7 @@ export function Navbar({
           ) : (
             <button
               type="button"
-              onClick={onOpenAuth}
+              onClick={onOpenLogin}
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-2.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:px-3.5 sm:py-2.5"
             >
               <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
@@ -246,32 +248,34 @@ export function Navbar({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenPostModal}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#E85D2A] px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E85D2A] focus-visible:ring-offset-2 sm:gap-1.5 sm:px-3.5 sm:py-2.5 sm:text-sm"
-          >
-            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Pubblica lavoro</span>
-            <span className="sm:hidden">Pubblica</span>
-          </button>
+          {(!user || user.role !== 'bro' || user.isAdmin) && (
+            <button
+              type="button"
+              onClick={onOpenPostModal}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#E85D2A] px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] sm:gap-1.5 sm:px-3.5 sm:py-2.5 sm:text-sm"
+            >
+              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Pubblica lavoro</span>
+              <span className="sm:hidden">Pubblica</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Clean Mobile Navigation */}
-      <div className="flex items-center justify-around gap-1 border-t border-[#E6DFD3] bg-white px-2 py-1.5 lg:hidden">
-        <button
-          type="button"
-          onClick={() => onTabChange('bacheca')}
-          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
-            activeTab === 'bacheca' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
-          }`}
-        >
-          <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-          Bacheca
-        </button>
+      {/* Mobile Nav Strip (only shown if logged in to switch between Bacheca / Miei Lavori / Admin) */}
+      {user && (
+        <div className="flex items-center justify-around gap-1 border-t border-[#E6DFD3] bg-white px-2 py-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => onTabChange('bacheca')}
+            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+              activeTab === 'bacheca' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            Bacheca
+          </button>
 
-        {user && (
           <button
             type="button"
             onClick={() => onTabChange('miei_lavori')}
@@ -282,32 +286,21 @@ export function Navbar({
             <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
             I Miei Lavori{myItemsCount > 0 ? ` (${myItemsCount})` : ''}
           </button>
-        )}
 
-        <button
-          type="button"
-          onClick={() => onTabChange('come_funziona')}
-          className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
-            activeTab === 'come_funziona' ? 'bg-[#18181B] text-white' : 'text-[#52525B]'
-          }`}
-        >
-          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Come funziona
-        </button>
-
-        {user?.isAdmin && (
-          <button
-            type="button"
-            onClick={() => onTabChange('admin')}
-            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold ${
-              activeTab === 'admin' ? 'bg-[#E85D2A] text-white' : 'text-[#C2410C]'
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-            Admin
-          </button>
-        )}
-      </div>
+          {user.isAdmin && (
+            <button
+              type="button"
+              onClick={() => onTabChange('admin')}
+              className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold ${
+                activeTab === 'admin' ? 'bg-[#E85D2A] text-white' : 'text-[#C2410C]'
+              }`}
+            >
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+              Admin{pendingBrosCount > 0 ? ` (${pendingBrosCount})` : ''}
+            </button>
+          )}
+        </div>
+      )}
     </header>
   )
 }

@@ -33,6 +33,14 @@ interface UserRow {
   fiscal_type: string
   has_own_tools: number
   zones_covered: string
+  bro_type: 'persona' | 'azienda'
+  company_name: string
+  vat_number: string
+  verification_status: 'none' | 'pending' | 'approved' | 'rejected'
+  verification_note: string
+  id_document_front: string
+  id_document_back: string
+  account_status: 'active' | 'suspended'
   created_at: string
 }
 
@@ -91,7 +99,17 @@ const ALLOWED_CATEGORIES = new Set([
 const ALLOWED_URGENCIES = new Set(['oggi', 'entro_48h', 'weekend', 'flessibile'])
 const AVATAR_PALETTE = ['#E85D2A', '#15803D', '#18181B', '#0369A1', '#B45309', '#7C2D12']
 const MAX_PHOTOS_PER_TASK = 3
-const MAX_PHOTO_CHARS = 380_000 // ~280 KB base64 JPEG/WebP
+const MAX_IMAGE_CHARS = 380_000
+
+function isValidImageDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_IMAGE_CHARS &&
+    (value.startsWith('data:image/jpeg;base64,') ||
+      value.startsWith('data:image/webp;base64,') ||
+      value.startsWith('data:image/png;base64,'))
+  )
+}
 
 function formatRelativeIt(isoDate: string): string {
   const normalized = isoDate.includes('T') ? isoDate : `${isoDate.replace(' ', 'T')}Z`
@@ -135,7 +153,14 @@ function serializeUser(u: UserRow) {
     completedJobs: u.completed_jobs,
     fiscalType: u.fiscal_type === 'piva' ? 'piva' : 'occasionale',
     hasOwnTools: Boolean(u.has_own_tools),
-    zonesCovered: u.zones_covered || `${u.city}, ${u.neighborhood}`,
+    zonesCovered: u.zones_covered || 'Siracusa',
+    broType: u.bro_type === 'azienda' ? 'azienda' : 'persona',
+    companyName: u.company_name || '',
+    vatNumber: u.vat_number || '',
+    verificationStatus: u.verification_status || 'none',
+    verificationNote: u.verification_note || '',
+    hasIdDocument: Boolean(u.id_document_front),
+    accountStatus: u.account_status === 'suspended' ? 'suspended' : 'active',
   }
 }
 
@@ -186,7 +211,7 @@ app.use('/api/*', async (c, next) => {
     const row = await c.env.DB.prepare(
       `SELECT u.* FROM sessions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND s.expires_at > datetime('now')
+       WHERE s.token_hash = ? AND s.expires_at > datetime('now') AND u.account_status = 'active'
        LIMIT 1`,
     )
       .bind(tokenHash)
@@ -214,7 +239,7 @@ app.onError((err, c) => {
 
 app.get('/api/health', async (c) => {
   const check = await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>()
-  return c.json({ ok: check?.ok === 1, cityDefault: c.env.APP_CITY_DEFAULT ?? 'Siracusa' })
+  return c.json({ ok: check?.ok === 1, cityDefault: 'Siracusa' })
 })
 
 app.get('/api/bootstrap', async (c) => {
@@ -223,7 +248,9 @@ app.get('/api/bootstrap', async (c) => {
     getPlatformFeeConfig(c.env.DB),
     c.env.DB.prepare(
       `SELECT
-        (SELECT COUNT(*) FROM users WHERE role IN ('bro', 'both')) AS total_bros,
+        (SELECT COUNT(*) FROM users WHERE role = 'bro' AND verification_status = 'approved' AND account_status = 'active') AS total_bros,
+        (SELECT COUNT(*) FROM users WHERE role = 'bro' AND verification_status = 'pending') AS pending_bros,
+        (SELECT COUNT(*) FROM users WHERE role = 'client') AS total_clients,
         (SELECT COUNT(*) FROM users) AS total_users,
         (SELECT COUNT(*) FROM tasks WHERE status != 'cancelled') AS total_tasks,
         (SELECT COUNT(*) FROM tasks WHERE status = 'open') AS open_tasks,
@@ -232,6 +259,8 @@ app.get('/api/bootstrap', async (c) => {
         (SELECT COALESCE(SUM(platform_revenue), 0) FROM tasks WHERE status IN ('assigned', 'awaiting_release', 'completed')) AS revenue_eur`,
     ).first<{
       total_bros: number
+      pending_bros: number
+      total_clients: number
       total_users: number
       total_tasks: number
       open_tasks: number
@@ -254,6 +283,8 @@ app.get('/api/bootstrap', async (c) => {
     unreadNotifications: unreadRow?.unread ?? 0,
     stats: {
       totalBros: stats?.total_bros ?? 0,
+      pendingBros: stats?.pending_bros ?? 0,
+      totalClients: stats?.total_clients ?? 0,
       totalUsers: stats?.total_users ?? 0,
       totalTasks: stats?.total_tasks ?? 0,
       openTasks: stats?.open_tasks ?? 0,
@@ -264,7 +295,7 @@ app.get('/api/bootstrap', async (c) => {
   })
 })
 
-// ======================== AUTH & PROFILE ========================
+// ======================== AUTH & DISTINCT CLIENT / BRO REGISTRATION ========================
 
 app.post('/api/auth/register', async (c) => {
   const body = await c.req.json<{
@@ -273,35 +304,81 @@ app.post('/api/auth/register', async (c) => {
     phone?: string
     password?: string
     role?: string
-    city?: string
     neighborhood?: string
+    broType?: string
+    companyName?: string
+    vatNumber?: string
     specialty?: string
     bio?: string
-    fiscalType?: string
     hasOwnTools?: boolean
-    zonesCovered?: string
+    idDocumentFront?: string
+    idDocumentBack?: string
   }>()
 
   const name = (body.name ?? '').trim()
   const email = (body.email ?? '').trim().toLowerCase()
   const phone = (body.phone ?? '').trim()
   const password = body.password ?? ''
-  const role =
-    body.role === 'client' || body.role === 'bro' || body.role === 'both' ? body.role : 'both'
-  const city = (body.city ?? 'Siracusa').trim() || 'Siracusa'
-  const neighborhood = (body.neighborhood ?? 'Ortigia').trim() || 'Centro'
-  const specialty = (body.specialty ?? '').trim()
-  const bio = (body.bio ?? '').trim()
-  const fiscalType = body.fiscalType === 'piva' ? 'piva' : 'occasionale'
-  const hasOwnTools = body.hasOwnTools === false ? 0 : 1
-  const zonesCovered = (body.zonesCovered ?? `${city}, ${neighborhood}`).trim()
+  const role: 'client' | 'bro' = body.role === 'bro' ? 'bro' : 'client'
+  const city = 'Siracusa'
+  const neighborhood = (body.neighborhood ?? 'Ortigia').trim() || 'Ortigia'
 
-  if (name.length < 2) return c.json({ error: 'Inserisci il tuo nome e cognome.' }, 400)
+  if (name.length < 2) return c.json({ error: 'Inserisci nome e cognome.' }, 400)
   if (!email.includes('@') || email.length < 5) {
     return c.json({ error: 'Inserisci un indirizzo email valido.' }, 400)
   }
+  if (phone.length < 7) {
+    return c.json({ error: 'Inserisci un numero di telefono / WhatsApp valido.' }, 400)
+  }
   if (password.length < 6) {
     return c.json({ error: 'La password deve avere almeno 6 caratteri.' }, 400)
+  }
+
+  let broType: 'persona' | 'azienda' = 'persona'
+  let companyName = ''
+  let vatNumber = ''
+  let specialty = ''
+  let bio = ''
+  let fiscalType: 'occasionale' | 'piva' = 'occasionale'
+  let hasOwnTools = 1
+  let idFront = ''
+  let idBack = ''
+  let verificationStatus: 'none' | 'pending' | 'approved' = 'none'
+
+  const adminFlag = isAdminEmail(email, c.env.ADMIN_EMAILS) ? 1 : 0
+
+  if (role === 'bro') {
+    broType = body.broType === 'azienda' ? 'azienda' : 'persona'
+    companyName = (body.companyName ?? '').trim()
+    vatNumber = (body.vatNumber ?? '').trim().toUpperCase()
+    specialty = (body.specialty ?? '').trim()
+    bio = (body.bio ?? '').trim()
+    fiscalType = broType === 'azienda' ? 'piva' : 'occasionale'
+    hasOwnTools = body.hasOwnTools === false ? 0 : 1
+
+    if (specialty.length < 3) {
+      return c.json({ error: 'Indica in cosa sei bravo o quali servizi offri.' }, 400)
+    }
+    if (broType === 'azienda') {
+      if (companyName.length < 2) {
+        return c.json({ error: 'Inserisci la Ragione Sociale della tua azienda.' }, 400)
+      }
+      if (vatNumber.length < 8) {
+        return c.json({ error: 'Inserisci una Partita IVA valida.' }, 400)
+      }
+    }
+
+    if (!isValidImageDataUrl(body.idDocumentFront)) {
+      return c.json(
+        { error: 'Carica la foto del fronte della tua Carta d’Identità per la verifica Bro.' },
+        400,
+      )
+    }
+    idFront = body.idDocumentFront
+    if (body.idDocumentBack && isValidImageDataUrl(body.idDocumentBack)) {
+      idBack = body.idDocumentBack
+    }
+    verificationStatus = adminFlag === 1 ? 'approved' : 'pending'
   }
 
   const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?')
@@ -314,14 +391,14 @@ app.post('/api/auth/register', async (c) => {
   const id = `usr-${crypto.randomUUID().slice(0, 12)}`
   const passwordHash = await hashPassword(password)
   const avatarBg = AVATAR_PALETTE[email.length % AVATAR_PALETTE.length]
-  const adminFlag = isAdminEmail(email, c.env.ADMIN_EMAILS) ? 1 : 0
   const verifiedFlag = adminFlag === 1 ? 1 : 0
 
   await c.env.DB.prepare(
     `INSERT INTO users (
        id, name, email, phone, password_hash, role, city, neighborhood, specialty, bio,
-       avatar_bg, verified, is_admin, fiscal_type, has_own_tools, zones_covered
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       avatar_bg, verified, is_admin, fiscal_type, has_own_tools, zones_covered,
+       bro_type, company_name, vat_number, verification_status, id_document_front, id_document_back, account_status
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
   )
     .bind(
       id,
@@ -339,9 +416,35 @@ app.post('/api/auth/register', async (c) => {
       adminFlag,
       fiscalType,
       hasOwnTools,
-      zonesCovered,
+      'Siracusa',
+      broType,
+      companyName,
+      vatNumber,
+      verificationStatus,
+      idFront,
+      idBack,
     )
     .run()
+
+  // Notify admins when a new Bro uploads their ID card for review
+  if (role === 'bro' && verificationStatus === 'pending') {
+    const admins = await c.env.DB.prepare('SELECT id FROM users WHERE is_admin = 1').all<{
+      id: string
+    }>()
+    if ((admins.results ?? []).length > 0) {
+      await c.env.DB.batch(
+        (admins.results ?? []).map((adm) =>
+          buildNotificationStmt(
+            c.env.DB,
+            adm.id,
+            'bro_kyc_pending',
+            `Nuovo Bro da verificare: ${broType === 'azienda' ? companyName : name}`,
+            `Tipo: ${broType === 'azienda' ? 'Azienda / Installatore' : 'Persona comune'} · Carta d’identità caricata.`,
+          ),
+        ),
+      )
+    }
+  }
 
   const created = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?')
     .bind(id)
@@ -353,7 +456,7 @@ app.post('/api/auth/register', async (c) => {
   c.header('Set-Cookie', buildSessionCookie(token, isSecure))
 
   console.log(
-    JSON.stringify({ event: 'user_registered', userId: created.id, role, city, admin: adminFlag }),
+    JSON.stringify({ event: 'user_registered', userId: created.id, role, broType, verificationStatus }),
   )
   return c.json({ user: serializeUser(created) }, 201)
 })
@@ -374,8 +477,13 @@ app.post('/api/auth/login', async (c) => {
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     return c.json({ error: 'Email o password non corretti.' }, 401)
   }
+  if (user.account_status === 'suspended') {
+    return c.json(
+      { error: 'Questo account è stato temporaneamente sospeso dall’amministrazione BROS.' },
+      403,
+    )
+  }
 
-  // Promote automatically if email is listed in ADMIN_EMAILS
   if (!user.is_admin && isAdminEmail(user.email, c.env.ADMIN_EMAILS)) {
     await c.env.DB.prepare('UPDATE users SET is_admin = 1, verified = 1 WHERE id = ?')
       .bind(user.id)
@@ -408,49 +516,32 @@ app.patch('/api/me', async (c) => {
   const body = await c.req.json<{
     name?: string
     phone?: string
-    role?: string
-    city?: string
     neighborhood?: string
     specialty?: string
     bio?: string
-    fiscalType?: string
     hasOwnTools?: boolean
-    zonesCovered?: string
+    companyName?: string
+    vatNumber?: string
   }>()
 
   const name = (body.name ?? user.name).trim()
   if (name.length < 2) return c.json({ error: 'Il nome deve avere almeno 2 caratteri.' }, 400)
 
   const phone = (body.phone ?? user.phone).trim()
-  const role =
-    body.role === 'client' || body.role === 'bro' || body.role === 'both' ? body.role : user.role
-  const city = (body.city ?? user.city).trim() || 'Siracusa'
   const neighborhood = (body.neighborhood ?? user.neighborhood).trim() || 'Ortigia'
   const specialty = (body.specialty ?? user.specialty).trim()
   const bio = (body.bio ?? user.bio).trim()
-  const fiscalType = body.fiscalType === 'piva' ? 'piva' : 'occasionale'
   const hasOwnTools = body.hasOwnTools === undefined ? user.has_own_tools : body.hasOwnTools ? 1 : 0
-  const zonesCovered = (body.zonesCovered ?? user.zones_covered).trim()
+  const companyName = (body.companyName ?? user.company_name).trim()
+  const vatNumber = (body.vatNumber ?? user.vat_number).trim().toUpperCase()
 
   await c.env.DB.prepare(
     `UPDATE users
-     SET name = ?, phone = ?, role = ?, city = ?, neighborhood = ?, specialty = ?,
-         bio = ?, fiscal_type = ?, has_own_tools = ?, zones_covered = ?
+     SET name = ?, phone = ?, neighborhood = ?, specialty = ?, bio = ?,
+         has_own_tools = ?, company_name = ?, vat_number = ?
      WHERE id = ?`,
   )
-    .bind(
-      name,
-      phone,
-      role,
-      city,
-      neighborhood,
-      specialty,
-      bio,
-      fiscalType,
-      hasOwnTools,
-      zonesCovered,
-      user.id,
-    )
+    .bind(name, phone, neighborhood, specialty, bio, hasOwnTools, companyName, vatNumber, user.id)
     .run()
 
   const updated = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?')
@@ -461,69 +552,80 @@ app.patch('/api/me', async (c) => {
   return c.json({ user: serializeUser(updated) })
 })
 
-// ======================== PUBLIC BRO DIRECTORY ========================
+// Bro re-uploads ID card if rejected or updating document
+app.post('/api/me/kyc', async (c) => {
+  const user = c.get('user')
+  if (!user) return c.json({ error: 'Devi accedere.' }, 401)
+  if (user.role !== 'bro') return c.json({ error: 'Solo i profili Bro richiedono verifica documento.' }, 400)
+
+  const body = await c.req.json<{ idDocumentFront?: string; idDocumentBack?: string }>()
+  if (!isValidImageDataUrl(body.idDocumentFront)) {
+    return c.json({ error: 'Carica una foto leggibile del fronte della Carta d’Identità.' }, 400)
+  }
+  const back = body.idDocumentBack && isValidImageDataUrl(body.idDocumentBack) ? body.idDocumentBack : ''
+
+  await c.env.DB.prepare(
+    `UPDATE users
+     SET id_document_front = ?, id_document_back = ?, verification_status = 'pending',
+         verification_note = '', verified = 0
+     WHERE id = ?`,
+  )
+    .bind(body.idDocumentFront, back, user.id)
+    .run()
+
+  const updated = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<UserRow>()
+  if (!updated) return c.json({ error: 'Errore salvataggio documento.' }, 500)
+
+  return c.json({ user: serializeUser(updated) })
+})
+
+// ======================== PUBLIC APPROVED BROS ========================
 
 app.get('/api/bros', async (c) => {
-  const city = c.req.query('city')
-  const q = (c.req.query('q') ?? '').trim().toLowerCase()
-
-  const conditions: string[] = ["role IN ('bro', 'both')"]
-  const params: unknown[] = []
-
-  if (city && city !== 'Tutte le città') {
-    conditions.push('city = ?')
-    params.push(city)
-  }
-  if (q) {
-    conditions.push(
-      '(LOWER(name) LIKE ? OR LOWER(specialty) LIKE ? OR LOWER(bio) LIKE ? OR LOWER(zones_covered) LIKE ? OR LOWER(neighborhood) LIKE ?)',
-    )
-    const p = `%${q}%`
-    params.push(p, p, p, p, p)
-  }
-
   const { results } = await c.env.DB.prepare(
     `SELECT id, name, city, neighborhood, specialty, bio, avatar_bg, verified,
-            rating_avg, rating_count, completed_jobs, fiscal_type, has_own_tools, zones_covered
+            rating_avg, rating_count, completed_jobs, fiscal_type, has_own_tools,
+            bro_type, company_name
      FROM users
-     WHERE ${conditions.join(' AND ')}
-     ORDER BY verified DESC, completed_jobs DESC, rating_avg DESC
-     LIMIT 60`,
-  )
-    .bind(...params)
-    .all<{
-      id: string
-      name: string
-      city: string
-      neighborhood: string
-      specialty: string
-      bio: string
-      avatar_bg: string
-      verified: number
-      rating_avg: number
-      rating_count: number
-      completed_jobs: number
-      fiscal_type: string
-      has_own_tools: number
-      zones_covered: string
-    }>()
+     WHERE role = 'bro' AND verification_status = 'approved' AND account_status = 'active'
+     ORDER BY completed_jobs DESC, rating_avg DESC
+     LIMIT 30`,
+  ).all<{
+    id: string
+    name: string
+    city: string
+    neighborhood: string
+    specialty: string
+    bio: string
+    avatar_bg: string
+    verified: number
+    rating_avg: number
+    rating_count: number
+    completed_jobs: number
+    fiscal_type: string
+    has_own_tools: number
+    bro_type: 'persona' | 'azienda'
+    company_name: string
+  }>()
 
   const bros = (results ?? []).map((b) => ({
     id: b.id,
-    name: b.name,
-    initials: getInitials(b.name),
+    name: b.bro_type === 'azienda' && b.company_name ? b.company_name : b.name,
+    contactPerson: b.name,
+    initials: getInitials(b.bro_type === 'azienda' && b.company_name ? b.company_name : b.name),
     avatarBg: b.avatar_bg,
     city: b.city,
-    neighborhood: b.neighborhood,
     specialty: b.specialty || 'Tuttofare & piccoli interventi',
-    bio: b.bio || 'Disponibile per incarichi a prezzo fisso su BROS.',
+    bio: b.bio || '',
     verified: Boolean(b.verified),
     rating: Number(b.rating_avg.toFixed(1)),
     ratingCount: b.rating_count,
     completedJobs: b.completed_jobs,
-    fiscalType: b.fiscal_type === 'piva' ? 'piva' : 'occasionale',
+    broType: b.bro_type === 'azienda' ? 'azienda' : 'persona',
+    companyName: b.company_name || '',
     hasOwnTools: Boolean(b.has_own_tools),
-    zonesCovered: b.zones_covered || `${b.city}, ${b.neighborhood}`,
   }))
 
   return c.json({ bros })
@@ -578,26 +680,33 @@ app.post('/api/notifications/read', async (c) => {
   return c.json({ ok: true })
 })
 
-// ======================== TASKS ========================
+// ======================== TASKS (PUBLIC BOARD = OPEN ONLY!) ========================
 
 app.get('/api/tasks', async (c) => {
   const user = c.get('user')
-  const city = c.req.query('city')
   const zone = c.req.query('zone')
   const category = c.req.query('category')
   const urgency = c.req.query('urgency')
-  const onlyOpen = c.req.query('open') === '1'
   const sort = c.req.query('sort') ?? 'newest'
   const q = (c.req.query('q') ?? '').trim().toLowerCase()
   const mine = c.req.query('mine') === '1'
 
-  const conditions: string[] = ["t.status != 'cancelled'"]
+  const conditions: string[] = []
   const params: unknown[] = [user?.id ?? '']
 
-  if (city && city !== 'Tutte le città') {
-    conditions.push('t.city = ?')
-    params.push(city)
+  if (mine) {
+    if (!user) return c.json({ tasks: [] })
+    conditions.push("t.status != 'cancelled'")
+    conditions.push(
+      '(t.client_id = ? OR t.assigned_bro_id = ? OR EXISTS (SELECT 1 FROM applications a2 WHERE a2.task_id = t.id AND a2.bro_id = ?))',
+    )
+    params.push(user.id, user.id, user.id)
+  } else {
+    // Public board ALWAYS shows ONLY open tasks in Siracusa
+    conditions.push("t.status = 'open'")
+    conditions.push("t.city = 'Siracusa'")
   }
+
   if (zone && zone !== 'Tutte le zone') {
     conditions.push('t.neighborhood = ?')
     params.push(zone)
@@ -610,22 +719,12 @@ app.get('/api/tasks', async (c) => {
     conditions.push('t.urgency = ?')
     params.push(urgency)
   }
-  if (onlyOpen) {
-    conditions.push("t.status = 'open'")
-  }
   if (q) {
     conditions.push(
-      '(LOWER(t.title) LIKE ? OR LOWER(t.description) LIKE ? OR LOWER(t.neighborhood) LIKE ? OR LOWER(t.city) LIKE ?)',
+      '(LOWER(t.title) LIKE ? OR LOWER(t.description) LIKE ? OR LOWER(t.neighborhood) LIKE ?)',
     )
     const pattern = `%${q}%`
-    params.push(pattern, pattern, pattern, pattern)
-  }
-  if (mine) {
-    if (!user) return c.json({ tasks: [] })
-    conditions.push(
-      '(t.client_id = ? OR t.assigned_bro_id = ? OR EXISTS (SELECT 1 FROM applications a2 WHERE a2.task_id = t.id AND a2.bro_id = ?))',
-    )
-    params.push(user.id, user.id, user.id)
+    params.push(pattern, pattern, pattern)
   }
 
   const orderBy =
@@ -713,10 +812,10 @@ app.get('/api/tasks/:id', async (c) => {
 
   const [appsQuery, photosQuery, reviewRow] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT a.*, b.name AS bro_name, b.city AS bro_city, b.neighborhood AS bro_neighborhood,
-              b.specialty AS bro_specialty, b.bio AS bro_bio, b.avatar_bg AS bro_avatar_bg,
-              b.verified AS bro_verified, b.rating_avg AS bro_rating, b.completed_jobs AS bro_jobs,
-              b.phone AS bro_phone, b.fiscal_type AS bro_fiscal, b.has_own_tools AS bro_tools
+      `SELECT a.*, b.name AS bro_name, b.city AS bro_city, b.specialty AS bro_specialty,
+              b.bio AS bro_bio, b.avatar_bg AS bro_avatar_bg, b.verified AS bro_verified,
+              b.rating_avg AS bro_rating, b.completed_jobs AS bro_jobs, b.phone AS bro_phone,
+              b.bro_type AS bro_type, b.company_name AS bro_company, b.has_own_tools AS bro_tools
        FROM applications a
        JOIN users b ON b.id = a.bro_id
        WHERE a.task_id = ?
@@ -733,7 +832,6 @@ app.get('/api/tasks/:id', async (c) => {
         created_at: string
         bro_name: string
         bro_city: string
-        bro_neighborhood: string
         bro_specialty: string
         bro_bio: string
         bro_avatar_bg: string
@@ -741,12 +839,11 @@ app.get('/api/tasks/:id', async (c) => {
         bro_rating: number
         bro_jobs: number
         bro_phone: string
-        bro_fiscal: string
+        bro_type: 'persona' | 'azienda'
+        bro_company: string
         bro_tools: number
       }>(),
-    c.env.DB.prepare(
-      'SELECT data_url FROM task_photos WHERE task_id = ? ORDER BY sort_order ASC',
-    )
+    c.env.DB.prepare('SELECT data_url FROM task_photos WHERE task_id = ? ORDER BY sort_order ASC')
       .bind(taskId)
       .all<{ data_url: string }>(),
     c.env.DB.prepare('SELECT rating, comment, created_at FROM reviews WHERE task_id = ? LIMIT 1')
@@ -754,29 +851,32 @@ app.get('/api/tasks/:id', async (c) => {
       .first<{ rating: number; comment: string; created_at: string }>(),
   ])
 
-  const applications = (appsQuery.results ?? []).map((a) => ({
-    id: a.id,
-    message: a.message,
-    availabilitySlot: a.availability_slot,
-    status: a.status,
-    createdAt: formatRelativeIt(a.created_at),
-    bro: {
-      id: a.bro_id,
-      name: a.bro_name,
-      initials: getInitials(a.bro_name),
-      avatarBg: a.bro_avatar_bg,
-      city: a.bro_city,
-      neighborhood: a.bro_neighborhood,
-      rating: Number(a.bro_rating.toFixed(1)),
-      completedJobs: a.bro_jobs,
-      verified: Boolean(a.bro_verified),
-      specialty: a.bro_specialty || 'Tuttofare BROS',
-      bio: a.bro_bio,
-      fiscalType: a.bro_fiscal === 'piva' ? 'piva' : 'occasionale',
-      hasOwnTools: Boolean(a.bro_tools),
-      phone: contactsUnlocked && a.bro_id === row.assigned_bro_id ? a.bro_phone : undefined,
-    },
-  }))
+  const applications = (appsQuery.results ?? []).map((a) => {
+    const displayName = a.bro_type === 'azienda' && a.bro_company ? a.bro_company : a.bro_name
+    return {
+      id: a.id,
+      message: a.message,
+      availabilitySlot: a.availability_slot,
+      status: a.status,
+      createdAt: formatRelativeIt(a.created_at),
+      bro: {
+        id: a.bro_id,
+        name: displayName,
+        initials: getInitials(displayName),
+        avatarBg: a.bro_avatar_bg,
+        city: a.bro_city,
+        rating: Number(a.bro_rating.toFixed(1)),
+        completedJobs: a.bro_jobs,
+        verified: Boolean(a.bro_verified),
+        specialty: a.bro_specialty || 'Bro verificato',
+        bio: a.bro_bio,
+        broType: a.bro_type === 'azienda' ? 'azienda' : 'persona',
+        companyName: a.bro_company || '',
+        hasOwnTools: Boolean(a.bro_tools),
+        phone: contactsUnlocked && a.bro_id === row.assigned_bro_id ? a.bro_phone : undefined,
+      },
+    }
+  })
 
   let messages: Array<{
     id: string
@@ -859,13 +959,18 @@ app.get('/api/tasks/:id', async (c) => {
 
 app.post('/api/tasks', async (c) => {
   const user = c.get('user')
-  if (!user) return c.json({ error: 'Accedi o registrati per pubblicare un annuncio.' }, 401)
+  if (!user) return c.json({ error: 'Registrati come Cliente per pubblicare un annuncio.' }, 401)
+  if (user.role === 'bro' && !user.is_admin) {
+    return c.json(
+      { error: 'Gli account Bro sono dedicati a chi lavora. Crea un account Cliente per pubblicare annunci.' },
+      403,
+    )
+  }
 
   const body = await c.req.json<{
     title?: string
     description?: string
     category?: string
-    city?: string
     neighborhood?: string
     fixedPrice?: number
     estimatedHours?: number
@@ -879,8 +984,8 @@ app.post('/api/tasks', async (c) => {
   const title = (body.title ?? '').trim()
   const description = (body.description ?? '').trim()
   const category = body.category ?? 'montaggio'
-  const city = (body.city ?? 'Siracusa').trim() || 'Siracusa'
-  const neighborhood = (body.neighborhood ?? 'Ortigia').trim() || 'Centro'
+  const city = 'Siracusa'
+  const neighborhood = (body.neighborhood ?? 'Ortigia').trim() || 'Ortigia'
   const fixedPrice = Number(body.fixedPrice)
   const estimatedHours = Math.min(24, Math.max(0.5, Number(body.estimatedHours) || 2))
   const urgency = ALLOWED_URGENCIES.has(body.urgency ?? '') ? (body.urgency as string) : 'entro_48h'
@@ -896,14 +1001,7 @@ app.post('/api/tasks', async (c) => {
   }
 
   const rawPhotos = Array.isArray(body.photos) ? body.photos.slice(0, MAX_PHOTOS_PER_TASK) : []
-  const validPhotos = rawPhotos.filter(
-    (p) =>
-      typeof p === 'string' &&
-      (p.startsWith('data:image/jpeg;base64,') ||
-        p.startsWith('data:image/webp;base64,') ||
-        p.startsWith('data:image/png;base64,')) &&
-      p.length <= MAX_PHOTO_CHARS,
-  )
+  const validPhotos = rawPhotos.filter(isValidImageDataUrl)
 
   const feeConfig = await getPlatformFeeConfig(c.env.DB)
   const split = calculateSplitFee(fixedPrice, feeConfig)
@@ -945,18 +1043,6 @@ app.post('/api/tasks', async (c) => {
   })
 
   await c.env.DB.batch(stmts)
-
-  console.log(
-    JSON.stringify({
-      event: 'task_created',
-      taskId: id,
-      city,
-      neighborhood,
-      category,
-      fixedPrice: split.basePrice,
-      photosCount: validPhotos.length,
-    }),
-  )
 
   const publicUrl = c.env.APP_PUBLIC_URL || new URL(c.req.url).origin
   c.executionCtx.waitUntil(
@@ -1003,12 +1089,29 @@ app.delete('/api/tasks/:id', async (c) => {
 
 app.post('/api/tasks/:id/apply', async (c) => {
   const user = c.get('user')
-  if (!user) return c.json({ error: 'Accedi o registrati come Bro per candidarti.' }, 401)
+  if (!user) return c.json({ error: 'Registrati come Bro per candidarti a questo lavoro.' }, 401)
+
+  if (user.role !== 'bro' && !user.is_admin) {
+    return c.json(
+      { error: 'Per candidarti ai lavori serve un account Bro verificato con Carta d’Identità.' },
+      403,
+    )
+  }
+
+  if (user.verification_status !== 'approved' && !user.is_admin) {
+    return c.json(
+      {
+        error:
+          user.verification_status === 'rejected'
+            ? 'La tua verifica documento è stata respinta. Ricarica la Carta d’Identità dal tuo Profilo.'
+            : 'Il tuo documento è in fase di verifica dal team BROS. Appena approvato potrai candidarti.',
+      },
+      403,
+    )
+  }
 
   const taskId = c.req.param('id')
-  const task = await c.env.DB.prepare(
-    'SELECT id, title, client_id, status FROM tasks WHERE id = ?',
-  )
+  const task = await c.env.DB.prepare('SELECT id, title, client_id, status FROM tasks WHERE id = ?')
     .bind(taskId)
     .first<{ id: string; title: string; client_id: string; status: string }>()
 
@@ -1029,6 +1132,9 @@ app.post('/api/tasks/:id/apply', async (c) => {
   }
 
   const appId = `app-${crypto.randomUUID().slice(0, 10)}`
+  const senderLabel =
+    user.bro_type === 'azienda' && user.company_name ? user.company_name : user.name
+
   try {
     await c.env.DB.batch([
       c.env.DB.prepare(
@@ -1039,8 +1145,8 @@ app.post('/api/tasks/:id/apply', async (c) => {
         c.env.DB,
         task.client_id,
         'new_application',
-        `Nuova candidatura da ${user.name}`,
-        `Si è candidato per "${task.title}" (${availabilitySlot}).`,
+        `Nuova candidatura da ${senderLabel}`,
+        `Disponibilità per "${task.title}" (${availabilitySlot}).`,
         taskId,
       ),
     ])
@@ -1048,7 +1154,6 @@ app.post('/api/tasks/:id/apply', async (c) => {
     return c.json({ error: 'Hai già inviato la tua candidatura per questo annuncio.' }, 409)
   }
 
-  console.log(JSON.stringify({ event: 'application_created', taskId, broId: user.id }))
   return c.json({ applicationId: appId }, 201)
 })
 
@@ -1096,13 +1201,13 @@ app.post('/api/tasks/:id/accept', async (c) => {
   }
 
   const chosenApp = await c.env.DB.prepare(
-    `SELECT a.id, u.name AS bro_name
+    `SELECT a.id, u.name AS bro_name, u.company_name, u.bro_type
      FROM applications a
      JOIN users u ON u.id = a.bro_id
      WHERE a.task_id = ? AND a.bro_id = ?`,
   )
     .bind(taskId, broId)
-    .first<{ id: string; bro_name: string }>()
+    .first<{ id: string; bro_name: string; company_name: string; bro_type: string }>()
 
   if (!chosenApp) return c.json({ error: 'Candidatura Bro non trovata.' }, 404)
 
@@ -1110,6 +1215,10 @@ app.post('/api/tasks/:id/accept', async (c) => {
   const split = calculateSplitFee(task.fixed_price, feeConfig)
   const escrowRef = generateEscrowRef(task.city)
   const msgId = `msg-${crypto.randomUUID().slice(0, 10)}`
+  const chosenDisplay =
+    chosenApp.bro_type === 'azienda' && chosenApp.company_name
+      ? chosenApp.company_name
+      : chosenApp.bro_name.split(' ')[0]
 
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -1125,31 +1234,17 @@ app.post('/api/tasks/:id/accept', async (c) => {
     ).bind(broId, taskId),
     c.env.DB.prepare(
       'INSERT INTO messages (id, task_id, sender_id, body) VALUES (?, ?, ?, ?)',
-    ).bind(
-      msgId,
-      taskId,
-      user.id,
-      `Confermato ${chosenApp.bro_name.split(' ')[0]}! Prenotazione protetta ${escrowRef} attiva (€ ${split.clientTotal.toFixed(2)}).`,
-    ),
+    ).bind(msgId, taskId, user.id, `Confermato ${chosenDisplay}! Prenotazione ${escrowRef} attiva.`),
     buildNotificationStmt(
       c.env.DB,
       broId,
       'task_assigned',
       `Sei stato scelto per "${task.title}"!`,
-      `Codice Escrow ${escrowRef} attivo. Apri la chat e il contatto WhatsApp per coordinarti.`,
+      `Codice ${escrowRef} attivo. Apri la chat e il contatto WhatsApp per coordinarti.`,
       taskId,
     ),
   ])
 
-  console.log(
-    JSON.stringify({
-      event: 'task_assigned_escrow',
-      taskId,
-      broId,
-      escrowRef,
-      platformRevenue: split.platformRevenue,
-    }),
-  )
   return c.json({ escrowRef })
 })
 
@@ -1159,16 +1254,10 @@ app.post('/api/tasks/:id/messages', async (c) => {
 
   const taskId = c.req.param('id')
   const task = await c.env.DB.prepare(
-    'SELECT id, title, client_id, assigned_bro_id, status FROM tasks WHERE id = ?',
+    'SELECT id, client_id, assigned_bro_id FROM tasks WHERE id = ?',
   )
     .bind(taskId)
-    .first<{
-      id: string
-      title: string
-      client_id: string
-      assigned_bro_id: string | null
-      status: string
-    }>()
+    .first<{ id: string; client_id: string; assigned_bro_id: string | null }>()
 
   if (!task) return c.json({ error: 'Annuncio non trovato.' }, 404)
   if (user.id !== task.client_id && user.id !== task.assigned_bro_id) {
@@ -1242,14 +1331,14 @@ app.post('/api/tasks/:id/mark-done', async (c) => {
       msgId,
       taskId,
       user.id,
-      'Lavoro completato! Quando hai verificato tutto puoi confermare e sbloccare il pagamento.',
+      'Lavoro completato! Quando hai verificato tutto puoi confermare e rilasciare la recensione.',
     ),
     buildNotificationStmt(
       c.env.DB,
       task.client_id,
       'work_done',
       `${user.name} ha completato il lavoro`,
-      `Verifica "${task.title}" e sblocca il pagamento dal pannello Escrow.`,
+      `Verifica "${task.title}" e conferma il completamento.`,
       taskId,
     ),
   ])
@@ -1276,10 +1365,10 @@ app.post('/api/tasks/:id/release', async (c) => {
 
   if (!task) return c.json({ error: 'Annuncio non trovato.' }, 404)
   if (task.client_id !== user.id) {
-    return c.json({ error: 'Solo il cliente può sbloccare il pagamento.' }, 403)
+    return c.json({ error: 'Solo il cliente può confermare il completamento.' }, 403)
   }
   if (!task.assigned_bro_id || (task.status !== 'assigned' && task.status !== 'awaiting_release')) {
-    return c.json({ error: 'Questo lavoro non può essere sbloccato nello stato attuale.' }, 409)
+    return c.json({ error: 'Questo lavoro non può essere chiuso nello stato attuale.' }, 409)
   }
 
   const body = await c.req.json<{ rating?: number; comment?: string }>()
@@ -1305,19 +1394,16 @@ app.post('/api/tasks/:id/release', async (c) => {
       c.env.DB,
       task.assigned_bro_id,
       'payment_released',
-      `Pagamento sbloccato + ${rating}★ ricevute!`,
+      `Lavoro confermato + ${rating}★ ricevute!`,
       `${user.name} ha confermato "${task.title}" e pubblicato la tua recensione.`,
       taskId,
     ),
   ])
 
-  console.log(
-    JSON.stringify({ event: 'task_completed_released', taskId, broId: task.assigned_bro_id, rating }),
-  )
   return c.json({ ok: true })
 })
 
-// ======================== PROTECTED ADMIN ENDPOINTS ========================
+// ======================== PROTECTED ADMIN DASHBOARD (SEPARATED BROS & CLIENTS + KYC) ========================
 
 app.get('/api/admin/overview', async (c) => {
   const user = c.get('user')
@@ -1325,28 +1411,55 @@ app.get('/api/admin/overview', async (c) => {
     return c.json({ error: 'Accesso riservato agli amministratori BROS.' }, 403)
   }
 
-  const [usersQuery, tasksQuery] = await Promise.all([
+  const [brosQuery, clientsQuery, tasksQuery] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT id, name, email, phone, role, city, neighborhood, specialty, verified, is_admin,
-              rating_avg, completed_jobs, fiscal_type, created_at
+      `SELECT id, name, email, phone, neighborhood, specialty, bio, verified, is_admin,
+              rating_avg, completed_jobs, bro_type, company_name, vat_number,
+              verification_status, verification_note, id_document_front, id_document_back,
+              account_status, created_at
        FROM users
-       ORDER BY created_at DESC
-       LIMIT 100`,
+       WHERE role = 'bro'
+       ORDER BY CASE verification_status WHEN 'pending' THEN 1 WHEN 'rejected' THEN 2 WHEN 'approved' THEN 3 ELSE 4 END ASC, created_at DESC
+       LIMIT 150`,
     ).all<{
       id: string
       name: string
       email: string
       phone: string
-      role: string
-      city: string
       neighborhood: string
       specialty: string
+      bio: string
       verified: number
       is_admin: number
       rating_avg: number
       completed_jobs: number
-      fiscal_type: string
+      bro_type: 'persona' | 'azienda'
+      company_name: string
+      vat_number: string
+      verification_status: 'none' | 'pending' | 'approved' | 'rejected'
+      verification_note: string
+      id_document_front: string
+      id_document_back: string
+      account_status: 'active' | 'suspended'
       created_at: string
+    }>(),
+    c.env.DB.prepare(
+      `SELECT u.id, u.name, u.email, u.phone, u.neighborhood, u.is_admin, u.account_status, u.created_at,
+              (SELECT COUNT(*) FROM tasks t WHERE t.client_id = u.id AND t.status != 'cancelled') AS tasks_posted
+       FROM users u
+       WHERE u.role != 'bro'
+       ORDER BY u.created_at DESC
+       LIMIT 150`,
+    ).all<{
+      id: string
+      name: string
+      email: string
+      phone: string
+      neighborhood: string
+      is_admin: number
+      account_status: 'active' | 'suspended'
+      created_at: string
+      tasks_posted: number
     }>(),
     c.env.DB.prepare(
       `SELECT t.id, t.title, t.city, t.neighborhood, t.fixed_price, t.status, t.escrow_ref,
@@ -1371,21 +1484,37 @@ app.get('/api/admin/overview', async (c) => {
   ])
 
   return c.json({
-    users: (usersQuery.results ?? []).map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      phone: u.phone,
-      role: u.role,
-      city: u.city,
-      neighborhood: u.neighborhood,
-      specialty: u.specialty,
-      verified: Boolean(u.verified),
-      isAdmin: Boolean(u.is_admin),
-      rating: Number(u.rating_avg.toFixed(1)),
-      completedJobs: u.completed_jobs,
-      fiscalType: u.fiscal_type,
-      createdAt: formatRelativeIt(u.created_at),
+    bros: (brosQuery.results ?? []).map((b) => ({
+      id: b.id,
+      name: b.name,
+      email: b.email,
+      phone: b.phone,
+      neighborhood: b.neighborhood,
+      specialty: b.specialty,
+      bio: b.bio,
+      verified: Boolean(b.verified),
+      rating: Number(b.rating_avg.toFixed(1)),
+      completedJobs: b.completed_jobs,
+      broType: b.bro_type === 'azienda' ? 'azienda' : 'persona',
+      companyName: b.company_name || '',
+      vatNumber: b.vat_number || '',
+      verificationStatus: b.verification_status || 'none',
+      verificationNote: b.verification_note || '',
+      idDocumentFront: b.id_document_front || '',
+      idDocumentBack: b.id_document_back || '',
+      accountStatus: b.account_status === 'suspended' ? 'suspended' : 'active',
+      createdAt: formatRelativeIt(b.created_at),
+    })),
+    clients: (clientsQuery.results ?? []).map((cl) => ({
+      id: cl.id,
+      name: cl.name,
+      email: cl.email,
+      phone: cl.phone,
+      neighborhood: cl.neighborhood,
+      isAdmin: Boolean(cl.is_admin),
+      tasksPosted: cl.tasks_posted,
+      accountStatus: cl.account_status === 'suspended' ? 'suspended' : 'active',
+      createdAt: formatRelativeIt(cl.created_at),
     })),
     tasks: (tasksQuery.results ?? []).map((t) => ({
       id: t.id,
@@ -1402,16 +1531,56 @@ app.get('/api/admin/overview', async (c) => {
   })
 })
 
-app.patch('/api/admin/users/:id/verify', async (c) => {
+app.patch('/api/admin/bros/:id/review', async (c) => {
   const user = c.get('user')
   if (!user || !user.is_admin) return c.json({ error: 'Non autorizzato.' }, 403)
   const targetId = c.req.param('id')
-  const body = await c.req.json<{ verified?: boolean }>()
+  const body = await c.req.json<{ decision?: 'approved' | 'rejected'; note?: string }>()
+  const decision = body.decision === 'rejected' ? 'rejected' : 'approved'
+  const note = (body.note ?? '').trim()
 
-  await c.env.DB.prepare('UPDATE users SET verified = ? WHERE id = ?')
-    .bind(body.verified ? 1 : 0, targetId)
-    .run()
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE users
+       SET verification_status = ?, verified = ?, verification_note = ?
+       WHERE id = ?`,
+    ).bind(decision, decision === 'approved' ? 1 : 0, note, targetId),
+    buildNotificationStmt(
+      c.env.DB,
+      targetId,
+      decision === 'approved' ? 'kyc_approved' : 'kyc_rejected',
+      decision === 'approved'
+        ? 'Identità verificata! Ora sei un Bro attivo'
+        : 'Verifica Carta d’Identità da ripetere',
+      decision === 'approved'
+        ? 'Il tuo profilo Bro è stato approvato: puoi candidarti subito agli annunci in bacheca.'
+        : note || 'Carica una foto più nitida della Carta d’Identità dal tuo Profilo.',
+    ),
+  ])
 
+  console.log(JSON.stringify({ event: 'admin_bro_kyc_review', targetId, decision, by: user.id }))
+  return c.json({ ok: true })
+})
+
+app.patch('/api/admin/users/:id/status', async (c) => {
+  const user = c.get('user')
+  if (!user || !user.is_admin) return c.json({ error: 'Non autorizzato.' }, 403)
+  const targetId = c.req.param('id')
+  if (targetId === user.id) {
+    return c.json({ error: 'Non puoi sospendere il tuo stesso account admin.' }, 400)
+  }
+
+  const body = await c.req.json<{ status?: 'active' | 'suspended' }>()
+  const nextStatus = body.status === 'suspended' ? 'suspended' : 'active'
+
+  const stmts: D1PreparedStatement[] = [
+    c.env.DB.prepare('UPDATE users SET account_status = ? WHERE id = ?').bind(nextStatus, targetId),
+  ]
+  if (nextStatus === 'suspended') {
+    stmts.push(c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetId))
+  }
+
+  await c.env.DB.batch(stmts)
   return c.json({ ok: true })
 })
 
@@ -1432,7 +1601,6 @@ app.put('/api/settings/fees', async (c) => {
     .bind(JSON.stringify(validated))
     .run()
 
-  console.log(JSON.stringify({ event: 'fee_config_updated', config: validated, by: user.id }))
   return c.json({ feeConfig: validated })
 })
 

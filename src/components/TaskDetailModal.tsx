@@ -462,16 +462,60 @@ export function TaskDetailModal({
                     </div>
                   )}
 
-                  {/* Non-owner view: Apply as Bro */}
+                  {/* Non-owner view: Bro Journey with KYC verification gate */}
                   {!isClientOwner && (
                     <div className="rounded-2xl border border-[#BBF7D0] bg-[#ECFDF3]/60 p-5">
-                      {task.viewerHasApplied ? (
+                      {!user ? (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="font-display text-base font-bold text-[#18181B]">
+                              Vuoi svolgere questo lavoro?
+                            </p>
+                            <p className="text-xs text-[#52525B]">
+                              Registrati come Bro (Persona o Azienda) con Carta d’Identità per
+                              candidarti. Compenso netto:{' '}
+                              <strong className="font-mono-num text-[#15803D]">
+                                {formatEur(split.broNetPayout)}
+                              </strong>
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onRequireAuth(
+                                'Registrati come Bro e carica la tua Carta d’Identità per candidarti ai lavori.',
+                              )
+                            }
+                            className="shrink-0 cursor-pointer rounded-xl bg-[#15803D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#166534]"
+                          >
+                            Diventa un Bro →
+                          </button>
+                        </div>
+                      ) : user.role !== 'bro' && !user.isAdmin ? (
+                        <p className="text-xs font-medium text-[#52525B]">
+                          Stai navigando con un <strong>account Cliente</strong>. Per candidarti ai
+                          lavori in bacheca serve un account Bro verificato con Carta d’Identità.
+                        </p>
+                      ) : user.verificationStatus !== 'approved' && !user.isAdmin ? (
+                        <div>
+                          <p className="font-display text-sm font-bold text-[#92400E]">
+                            {user.verificationStatus === 'rejected'
+                              ? 'Verifica Carta d’Identità da ripetere'
+                              : 'Verifica Carta d’Identità in corso'}
+                          </p>
+                          <p className="mt-1 text-xs text-[#52525B]">
+                            {user.verificationStatus === 'rejected'
+                              ? 'Vai nel tuo Profilo per ricaricare una foto nitida della Carta d’Identità.'
+                              : 'Appena il team BROS approva la tua Carta d’Identità potrai candidarti subito agli annunci.'}
+                          </p>
+                        </div>
+                      ) : task.viewerHasApplied ? (
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-start gap-3">
                             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#15803D]" />
                             <div>
                               <p className="font-display text-base font-bold text-[#18181B]">
-                                Candidatura inviata al prezzo fisso di {formatEur(task.fixedPrice)}!
+                                Candidatura inviata!
                               </p>
                               <p className="text-xs text-[#52525B]">
                                 Appena {task.clientName} ti conferma, riceverai notifica e si
@@ -496,18 +540,12 @@ export function TaskDetailModal({
                         <form onSubmit={handleApply} className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3 className="font-display text-base font-bold text-[#18181B]">
-                              {user
-                                ? `Candidati come Bro (${user.name})`
-                                : 'Vuoi svolgere questo lavoro?'}
+                              Candidati come Bro
                             </h3>
                             <span className="font-mono-num rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#15803D] border border-[#BBF7D0]">
-                              Incasso netto: {formatEur(split.broNetPayout)}
+                              Compenso netto: {formatEur(split.broNetPayout)}
                             </span>
                           </div>
-                          <p className="text-xs text-[#52525B]">
-                            Prezzo fisso senza aste al ribasso: conferma la fascia oraria e
-                            presentati brevemente.
-                          </p>
 
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div className="sm:col-span-1">
@@ -552,9 +590,7 @@ export function TaskDetailModal({
                             ) : (
                               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             )}
-                            {user
-                              ? `Invia candidatura (${formatEur(split.broNetPayout)} netti)`
-                              : 'Accedi o registrati per candidarti'}
+                            Invia candidatura ({formatEur(split.broNetPayout)} netti)
                           </button>
                         </form>
                       )}
@@ -625,9 +661,9 @@ export function TaskDetailModal({
                                   </div>
                                   <p className="text-xs text-[#52525B]">
                                     {app.bro.specialty} ·{' '}
-                                    {app.bro.fiscalType === 'piva'
-                                      ? 'P.IVA'
-                                      : 'Prestazione occasionale'}
+                                    {app.bro.broType === 'azienda'
+                                      ? 'Azienda / Installatore'
+                                      : 'Persona'}
                                   </p>
                                   <p className="mt-2 rounded-xl bg-[#FAF8F4] px-3 py-2 text-sm text-[#27272A]">
                                     “{app.message}”

@@ -87,15 +87,6 @@ export const URGENCY_LABELS: Record<UrgencyLevel, { label: string; tone: string 
   flessibile: { label: 'Data flessibile', tone: 'bg-[#ECFDF3] text-[#15803D] border-[#BBF7D0]' },
 }
 
-export const CITIES = [
-  'Tutte le città',
-  'Siracusa',
-  'Catania',
-  'Ragusa / Modica',
-  'Noto / Avola',
-  'Palermo',
-]
-
 export const SIRACUSA_ZONES = [
   'Ortigia',
   'Borgata',
