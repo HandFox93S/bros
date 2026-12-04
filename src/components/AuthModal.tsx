@@ -53,7 +53,7 @@ export function AuthModal({
   const [vatNumber, setVatNumber] = useState('')
   const [specialty, setSpecialty] = useState('')
   const [bio, setBio] = useState('')
-  const [hasOwnTools, setHasOwnTools] = useState(true)
+  const [confirmOwnTools, setConfirmOwnTools] = useState(false)
   const [idFront, setIdFront] = useState('')
   const [idBack, setIdBack] = useState('')
 
@@ -124,6 +124,10 @@ export function AuthModal({
       setError('Indica i servizi principali che offri (es. montaggio mobili, pulizie, impianti).')
       return
     }
+    if (!confirmOwnTools) {
+      setError('Per registrarti come Bro è obbligatorio disporre di attrezzatura propria.')
+      return
+    }
     setBroStep(2)
   }
 
@@ -147,7 +151,7 @@ export function AuthModal({
         vatNumber: broType === 'azienda' ? vatNumber : '',
         specialty,
         bio,
-        hasOwnTools,
+        hasOwnTools: true,
         idDocumentFront: idFront,
         idDocumentBack: idBack || undefined,
       })
@@ -603,18 +607,21 @@ export function AuthModal({
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={() => setHasOwnTools((v) => !v)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
-                  hasOwnTools
-                    ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
-                    : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B]'
-                }`}
-              >
-                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                Dispongo di attrezzatura propria: {hasOwnTools ? 'Sì' : 'No'}
-              </button>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#ECFDF3]/60 px-3.5 py-3 text-xs text-[#18181B]">
+                <input
+                  type="checkbox"
+                  checked={confirmOwnTools}
+                  onChange={(e) => setConfirmOwnTools(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#15803D]"
+                />
+                <span>
+                  <strong className="inline-flex items-center gap-1 text-[#15803D]">
+                    <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                    Requisito obbligatorio:
+                  </strong>{' '}
+                  confermo di disporre dei miei attrezzi per svolgere i lavori che offro.
+                </span>
+              </label>
 
               {error && (
                 <p

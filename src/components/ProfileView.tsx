@@ -32,7 +32,6 @@ export function ProfileView({ user, onUpdated, onLogout }: ProfileViewProps) {
   const [bio, setBio] = useState(user.bio)
   const [companyName, setCompanyName] = useState(user.companyName)
   const [vatNumber, setVatNumber] = useState(user.vatNumber)
-  const [hasOwnTools, setHasOwnTools] = useState(user.hasOwnTools)
 
   // KYC re-upload state for Bros
   const [newIdFront, setNewIdFront] = useState('')
@@ -54,7 +53,6 @@ export function ProfileView({ user, onUpdated, onLogout }: ProfileViewProps) {
         neighborhood,
         specialty: isBro ? specialty : undefined,
         bio: isBro ? bio : undefined,
-        hasOwnTools: isBro ? hasOwnTools : undefined,
         companyName: isBro && user.broType === 'azienda' ? companyName : undefined,
         vatNumber: isBro && user.broType === 'azienda' ? vatNumber : undefined,
       })
@@ -358,18 +356,10 @@ export function ProfileView({ user, onUpdated, onLogout }: ProfileViewProps) {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => setHasOwnTools((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                hasOwnTools
-                  ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
-                  : 'border-[#D4C9B8] bg-white text-[#52525B]'
-              }`}
-            >
-              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-              Attrezzatura propria: {hasOwnTools ? 'Sì' : 'No'}
-            </button>
+            <p className="inline-flex items-center gap-1.5 rounded-xl border border-[#BBF7D0] bg-[#ECFDF3]/70 px-3 py-2 text-xs font-semibold text-[#15803D]">
+              <Wrench className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Attrezzatura propria obbligatoria inclusa nel profilo Bro
+            </p>
           </div>
         )}
 

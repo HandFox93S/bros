@@ -354,7 +354,13 @@ app.post('/api/auth/register', async (c) => {
     specialty = (body.specialty ?? '').trim()
     bio = (body.bio ?? '').trim()
     fiscalType = broType === 'azienda' ? 'piva' : 'occasionale'
-    hasOwnTools = body.hasOwnTools === false ? 0 : 1
+    if (body.hasOwnTools === false) {
+      return c.json(
+        { error: 'Per registrarti come Bro è obbligatorio disporre di attrezzatura propria.' },
+        400,
+      )
+    }
+    hasOwnTools = 1
 
     if (specialty.length < 3) {
       return c.json({ error: 'Indica in cosa sei bravo o quali servizi offri.' }, 400)
@@ -531,7 +537,7 @@ app.patch('/api/me', async (c) => {
   const neighborhood = (body.neighborhood ?? user.neighborhood).trim() || 'Ortigia'
   const specialty = (body.specialty ?? user.specialty).trim()
   const bio = (body.bio ?? user.bio).trim()
-  const hasOwnTools = body.hasOwnTools === undefined ? user.has_own_tools : body.hasOwnTools ? 1 : 0
+  const hasOwnTools = user.role === 'bro' ? 1 : user.has_own_tools
   const companyName = (body.companyName ?? user.company_name).trim()
   const vatNumber = (body.vatNumber ?? user.vat_number).trim().toUpperCase()
 
