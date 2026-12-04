@@ -472,7 +472,7 @@ export function TaskDetailModal({
                               Vuoi svolgere questo lavoro?
                             </p>
                             <p className="text-xs text-[#52525B]">
-                              Registrati come Bro (Persona o Azienda) con Carta d’Identità per
+                              Registrati come Bro o Azienda con Carta d’Identità per
                               candidarti. Compenso netto:{' '}
                               <strong className="font-mono-num text-[#15803D]">
                                 {formatEur(split.broNetPayout)}
@@ -663,7 +663,7 @@ export function TaskDetailModal({
                                     {app.bro.specialty} ·{' '}
                                     {app.bro.broType === 'azienda'
                                       ? 'Azienda / Installatore'
-                                      : 'Persona'}
+                                      : 'Bro'}
                                   </p>
                                   <p className="mt-2 rounded-xl bg-[#FAF8F4] px-3 py-2 text-sm text-[#27272A]">
                                     “{app.message}”

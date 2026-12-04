@@ -288,7 +288,7 @@ export function AdminDashboardView({
               {(
                 [
                   { id: 'all', label: 'Tutti i tipi' },
-                  { id: 'persona', label: 'Persone' },
+                  { id: 'persona', label: 'Bro' },
                   { id: 'azienda', label: 'Aziende' },
                 ] as const
               ).map((t) => (
@@ -340,7 +340,7 @@ export function AdminDashboardView({
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded bg-[#F3EFE7] px-1.5 py-0.5 text-[10px] font-bold text-[#3F3F46]">
-                              <User className="h-3 w-3" /> Persona
+                              <User className="h-3 w-3" /> Bro
                             </span>
                           )}
                           {b.accountStatus === 'suspended' && (
@@ -731,7 +731,7 @@ export function AdminDashboardView({
             <div className="flex items-center justify-between border-b border-[#E6DFD3] bg-[#FAF8F4] px-5 py-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
-                  Verifica Documenti Bro ({inspectingBro.broType === 'azienda' ? 'Azienda' : 'Persona'})
+                  Verifica Documenti ({inspectingBro.broType === 'azienda' ? 'Azienda' : 'Bro'})
                 </p>
                 <h2 className="font-display text-lg font-bold text-[#18181B]">
                   {inspectingBro.broType === 'azienda' && inspectingBro.companyName

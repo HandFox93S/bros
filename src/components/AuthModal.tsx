@@ -282,9 +282,9 @@ export function AuthModal({
                       Voglio lavorare (Bro)
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
-                      Per <strong>persone comuni</strong> o <strong>aziende/installatori</strong>.
-                      Richiede verifica con <strong>Carta d’Identità</strong> per la sicurezza della
-                      community.
+                      Per <strong>Bro</strong> (privati che danno una mano) o{' '}
+                      <strong>aziende/installatori</strong>. Richiede verifica con{' '}
+                      <strong>Carta d’Identità</strong> per la sicurezza della community.
                     </p>
                   </div>
                   <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#15803D]">
@@ -491,7 +491,7 @@ export function AuthModal({
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#52525B] mb-2">
-                  Che tipo di Bro sei?
+                  Come ti registri?
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <button
@@ -506,7 +506,7 @@ export function AuthModal({
                     <div className="flex items-center gap-2">
                       <User className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
                       <span className="font-display text-sm font-bold text-[#18181B]">
-                        Persona comune
+                        Bro
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] leading-snug text-[#52525B]">

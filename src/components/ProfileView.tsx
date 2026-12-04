@@ -121,11 +121,11 @@ export function ProfileView({ user, onUpdated, onLogout }: ProfileViewProps) {
                 {isBro ? (
                   user.broType === 'azienda' ? (
                     <>
-                      <Building2 className="h-3.5 w-3.5 text-[#E85D2A]" /> Bro · Azienda
+                      <Building2 className="h-3.5 w-3.5 text-[#E85D2A]" /> Azienda / Installatore
                     </>
                   ) : (
                     <>
-                      <User className="h-3.5 w-3.5 text-[#15803D]" /> Bro · Persona
+                      <User className="h-3.5 w-3.5 text-[#15803D]" /> Bro
                     </>
                   )
                 ) : (

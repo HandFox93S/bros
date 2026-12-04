@@ -439,7 +439,7 @@ app.post('/api/auth/register', async (c) => {
             adm.id,
             'bro_kyc_pending',
             `Nuovo Bro da verificare: ${broType === 'azienda' ? companyName : name}`,
-            `Tipo: ${broType === 'azienda' ? 'Azienda / Installatore' : 'Persona comune'} · Carta d’identità caricata.`,
+            `Tipo: ${broType === 'azienda' ? 'Azienda / Installatore' : 'Bro'} · Carta d’identità caricata.`,
           ),
         ),
       )

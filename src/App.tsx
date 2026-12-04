@@ -452,7 +452,7 @@ export default function App() {
                     step: '02',
                     icon: UserCheck,
                     title: 'Scegli un Bro verificato',
-                    desc: 'Persone comuni o aziende/installatori verificati con Carta d’Identità si candidano con orario confermato.',
+                    desc: 'Bro e aziende/installatori verificati con Carta d’Identità si candidano con orario confermato.',
                   },
                   {
                     step: '03',
@@ -490,7 +490,7 @@ export default function App() {
                     I nostri Bro
                   </h2>
                   <p className="text-xs text-[#52525B]">
-                    Persone affidabili e aziende locali verificate con Carta d’Identità.
+                    Bro e aziende locali verificate con Carta d’Identità.
                   </p>
                 </div>
 
@@ -540,7 +540,7 @@ export default function App() {
                             ) : (
                               <>
                                 <User className="h-3 w-3" aria-hidden="true" />
-                                Persona
+                                Bro
                               </>
                             )}
                           </span>
@@ -615,7 +615,7 @@ export default function App() {
             <div className="max-w-xl space-y-1.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                Persone comuni & Aziende installatrici
+                Bro & Aziende installatrici
               </span>
               <h2 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                 Vuoi lavorare su Siracusa? Diventa un Bro.
@@ -634,7 +634,7 @@ export default function App() {
                       open: true,
                       view: 'register_bro',
                       prompt:
-                        'Scegli se registrarti come Persona comune o Azienda / Installatore e carica la tua Carta d’Identità.',
+                        'Scegli se registrarti come Bro o Azienda / Installatore e carica la tua Carta d’Identità.',
                     })
               }
               className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
@@ -766,7 +766,7 @@ export default function App() {
                     }
                     className="cursor-pointer font-semibold text-[#FDBA74] hover:underline"
                   >
-                    Diventa un Bro (Persona o Azienda)
+                    Diventa un Bro o Azienda
                   </button>
                 </li>
                 <li>
