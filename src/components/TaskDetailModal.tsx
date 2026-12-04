@@ -442,8 +442,8 @@ export function TaskDetailModal({
                           className="mt-0.5 h-4 w-4 rounded accent-[#E85D2A]"
                         />
                         <span>
-                          Confermo l’incarico a prezzo fisso: si attiveranno subito il codice
-                          prenotazione BROS, la chat diretta e lo sblocco del numero WhatsApp.
+                          Confermo l’incarico: si attiveranno subito il codice prenotazione BROS, la
+                          notifica email al Bro e la chat diretta in piattaforma.
                         </span>
                       </label>
                       <button
@@ -518,8 +518,8 @@ export function TaskDetailModal({
                                 Candidatura inviata!
                               </p>
                               <p className="text-xs text-[#52525B]">
-                                Appena {task.clientName} ti conferma, riceverai notifica e si
-                                sbloccheranno chat diretta e WhatsApp (netto{' '}
+                                Appena {task.clientName} ti conferma, riceverai una notifica via
+                                email e si sbloccherà la chat diretta (netto{' '}
                                 <strong className="font-mono-num text-[#15803D]">
                                   {formatEur(split.broNetPayout)}
                                 </strong>
@@ -738,16 +738,14 @@ export function TaskDetailModal({
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#86EFAC] bg-white px-3.5 py-2.5 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#18181B]">
                           <Phone className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
-                          Contatto sbloccato ({counterpartName}):{' '}
+                          Telefono ({counterpartName}):{' '}
                           <strong className="font-mono-num">{counterpartPhone}</strong>
                         </span>
                         <a
-                          href={`https://wa.me/${counterpartPhone.replace(/[^0-9]/g, '')}`}
-                          target="_blank"
-                          rel="noreferrer"
+                          href={`tel:${counterpartPhone.replace(/\s+/g, '')}`}
                           className="font-bold text-[#15803D] hover:underline"
                         >
-                          Apri WhatsApp →
+                          Chiama →
                         </a>
                       </div>
                     )}

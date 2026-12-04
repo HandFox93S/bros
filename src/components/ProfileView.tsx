@@ -271,7 +271,7 @@ export function ProfileView({ user, onUpdated, onLogout }: ProfileViewProps) {
 
           <div>
             <label htmlFor="prof-phone" className="block text-xs font-bold text-[#18181B] mb-1">
-              Numero WhatsApp
+              Telefono
             </label>
             <input
               id="prof-phone"

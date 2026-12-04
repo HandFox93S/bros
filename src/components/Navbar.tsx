@@ -11,7 +11,6 @@ interface NavbarProps {
   pendingBrosCount: number
   onUnreadChange: (count: number) => void
   onOpenLogin: () => void
-  onOpenBroRegister: () => void
   onOpenTaskFromNotification: (taskId: string) => void
   myItemsCount: number
 }
@@ -24,7 +23,6 @@ export function Navbar({
   pendingBrosCount,
   onUnreadChange,
   onOpenLogin,
-  onOpenBroRegister,
   onOpenTaskFromNotification,
   myItemsCount,
 }: NavbarProps) {
@@ -149,24 +147,14 @@ export function Navbar({
         {/* Right simplified controls */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {!user && (
-            <>
-              <button
-                type="button"
-                onClick={onOpenBroRegister}
-                className="cursor-pointer text-xs font-bold text-[#52525B] transition-colors hover:text-[#18181B] sm:text-sm"
-              >
-                Diventa un Bro
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:text-sm"
-              >
-                <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-                Accedi
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:text-sm"
+            >
+              <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+              Accedi
+            </button>
           )}
 
           {user && (

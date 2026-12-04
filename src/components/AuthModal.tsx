@@ -256,8 +256,8 @@ export function AuthModal({
                       Cerco una mano
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
-                      Account <strong>Cliente</strong>: registra nome e WhatsApp in 20 secondi,
-                      pubblica annunci a prezzo fisso e scegli tra Bro verificati.
+                      Account <strong>Cliente</strong>: registra i tuoi dati in 20 secondi,
+                      pubblica annunci e scegli tra Bro verificati.
                     </p>
                   </div>
                   <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#E85D2A]">
@@ -412,7 +412,7 @@ export function AuthModal({
                 </div>
                 <div>
                   <label htmlFor="cl-phone" className="block text-xs font-bold text-[#18181B] mb-1">
-                    Numero WhatsApp
+                    Telefono
                   </label>
                   <input
                     id="cl-phone"
@@ -655,7 +655,7 @@ export function AuthModal({
                 </div>
                 <div>
                   <label htmlFor="bro-phone" className="block text-xs font-bold text-[#18181B] mb-1">
-                    Numero WhatsApp
+                    Telefono
                   </label>
                   <input
                     id="bro-phone"
@@ -669,7 +669,7 @@ export function AuthModal({
                 </div>
                 <div>
                   <label htmlFor="bro-email" className="block text-xs font-bold text-[#18181B] mb-1">
-                    Email
+                    Email (per notifiche nuovi lavori)
                   </label>
                   <input
                     id="bro-email"

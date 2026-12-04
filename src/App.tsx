@@ -221,7 +221,6 @@ export default function App() {
         pendingBrosCount={stats.pendingBros}
         onUnreadChange={setUnreadCount}
         onOpenLogin={() => setAuthModalState({ open: true, view: 'login' })}
-        onOpenBroRegister={() => setAuthModalState({ open: true, view: 'register_bro' })}
         onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
       />
@@ -456,8 +455,8 @@ export default function App() {
                   {
                     step: '03',
                     icon: Lock,
-                    title: 'Conferma e coordina subito',
-                    desc: 'Alla conferma si sbloccano chat diretta e WhatsApp. A lavoro finito lasci la tua recensione.',
+                    title: 'Conferma e coordina in chat',
+                    desc: 'Alla conferma inviamo notifica via email e si sblocca la chat diretta. A lavoro finito lasci la tua recensione.',
                   },
                 ].map((item) => (
                   <div
@@ -564,46 +563,6 @@ export default function App() {
                 </div>
               </section>
             )}
-
-            {/* Home Section 4: Call to Action — Diventa un Bro */}
-            <section className="pt-2">
-              <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-[#27272A] bg-[#18181B] p-6 text-[#FAF8F4] sm:flex-row sm:items-center sm:p-8">
-                <div className="max-w-xl space-y-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
-                    <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                    Persone comuni & Aziende installatrici
-                  </span>
-                  <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Vuoi lavorare su Siracusa? Diventa un Bro.
-                  </h2>
-                  <p className="text-sm leading-relaxed text-[#D4D4D8]">
-                    Sia che tu sia un privato con manualità o un’azienda che installa e fa
-                    manutenzione: verifica il tuo profilo con Carta d’Identità e scegli solo i
-                    lavori a prezzo fisso che ti interessano.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    user && user.role === 'bro'
-                      ? setActiveTab('profilo')
-                      : setAuthModalState({
-                          open: true,
-                          view: 'register_bro',
-                          prompt:
-                            'Scegli se registrarti come Persona comune o Azienda / Installatore e carica la tua Carta d’Identità.',
-                        })
-                  }
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
-                >
-                  {user && user.role === 'bro'
-                    ? 'Vai al tuo profilo Bro'
-                    : 'Diventa un Bro gratis'}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </section>
           </div>
         )}
 
@@ -646,11 +605,58 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean Footer */}
+      {/* Footer with Diventa un Bro CTA */}
       <footer className="mt-12 border-t border-[#E6DFD3] bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#52525B] sm:flex-row sm:px-6">
+        {/* Diventa un Bro bar inside Footer */}
+        <div className="border-b border-[#F0EAE0] bg-[#18181B] text-[#FAF8F4]">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center sm:px-6">
+            <div className="max-w-xl">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                Persone comuni & Aziende installatrici
+              </p>
+              <h2 className="mt-1 font-display text-xl font-extrabold sm:text-2xl">
+                Vuoi lavorare su Siracusa? Diventa un Bro.
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#D4D4D8] sm:text-sm">
+                Verifica il tuo profilo con Carta d’Identità, ricevi i nuovi annunci via email e
+                scegli solo i lavori che ti interessano.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                user && user.role === 'bro'
+                  ? setActiveTab('profilo')
+                  : setAuthModalState({
+                      open: true,
+                      view: 'register_bro',
+                      prompt:
+                        'Scegli se registrarti come Persona comune o Azienda / Installatore e carica la tua Carta d’Identità.',
+                    })
+              }
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
+            >
+              {user && user.role === 'bro' ? 'Vai al tuo profilo Bro' : 'Diventa un Bro'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-[#52525B] sm:flex-row sm:px-6">
           <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
           <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() =>
+                user && user.role === 'bro'
+                  ? setActiveTab('profilo')
+                  : setAuthModalState({ open: true, view: 'register_bro' })
+              }
+              className="cursor-pointer font-bold text-[#E85D2A] hover:underline"
+            >
+              Diventa un Bro
+            </button>
             <button
               type="button"
               onClick={() => setLegalDoc('terms')}

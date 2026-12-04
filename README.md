@@ -36,8 +36,8 @@ npm run dev
    ```bash
    npm run deploy
    ```
-5. *(Opzionale — Alert Telegram gratis ai Bro appena esce un nuovo annuncio)*:
+5. *(Opzionale — Invio Email reali ai Bro con Resend)*:
    ```bash
-   npx wrangler secret put TELEGRAM_BOT_TOKEN
-   npx wrangler secret put TELEGRAM_CHAT_ID
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put EMAIL_FROM
    ```

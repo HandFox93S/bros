@@ -32,11 +32,11 @@ const CONTENT: Record<LegalDocType, { title: string; subtitle: string; sections:
     sections: [
       {
         h: '1. Dati raccolti',
-        p: 'Raccogliamo esclusivamente i dati necessari al funzionamento del servizio: nome, email, numero WhatsApp/telefono, zona operativa, annunci pubblicati, foto allegate e messaggi di chat tra le parti confermate.',
+        p: 'Raccogliamo esclusivamente i dati necessari al funzionamento del servizio: nome, email (usata anche per le notifiche ai Bro), numero di telefono, documento di verifica per i Bro, annunci pubblicati e messaggi di chat.',
       },
       {
-        h: '2. Protezione del numero di telefono',
-        p: 'Il tuo numero WhatsApp non viene mai esposto pubblicamente in bacheca né indicizzato. Viene condiviso esclusivamente con la controparte nel momento in cui confermi un incarico.',
+        h: '2. Protezione dei contatti e documenti',
+        p: 'Il numero di telefono e i documenti d’identità dei Bro non vengono mai esposti pubblicamente in bacheca. La Carta d’Identità è accessibile esclusivamente agli amministratori per la verifica.',
       },
       {
         h: '3. Sicurezza e conservazione',

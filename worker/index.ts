@@ -11,7 +11,7 @@ import {
   verifyPassword,
 } from './auth'
 import { calculateSplitFee, parseFeeConfig, type FeeConfig } from './fees'
-import { sendTelegramNewTaskAlert } from './telegram'
+import { notifyApprovedBrosByEmail, sendEmailNotification } from './email'
 
 interface UserRow {
   id: string
@@ -75,8 +75,8 @@ interface TaskListRow {
 }
 
 type AppBindings = Env & {
-  TELEGRAM_BOT_TOKEN?: string
-  TELEGRAM_CHAT_ID?: string
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
 }
 
 type AppVariables = {
@@ -1045,18 +1045,26 @@ app.post('/api/tasks', async (c) => {
   await c.env.DB.batch(stmts)
 
   const publicUrl = c.env.APP_PUBLIC_URL || new URL(c.req.url).origin
-  c.executionCtx.waitUntil(
-    sendTelegramNewTaskAlert(c.env.TELEGRAM_BOT_TOKEN, c.env.TELEGRAM_CHAT_ID, {
-      taskId: id,
-      title,
-      city,
-      neighborhood,
-      fixedPrice: split.basePrice,
-      broNetPayout: split.broNetPayout,
-      preferredSlot,
-      publicUrl,
-    }),
-  )
+  const approvedBros = await c.env.DB.prepare(
+    `SELECT email FROM users
+     WHERE role = 'bro' AND verification_status = 'approved' AND account_status = 'active' AND email != ''
+     LIMIT 100`,
+  ).all<{ email: string }>()
+
+  const broEmails = (approvedBros.results ?? []).map((r) => r.email)
+  if (broEmails.length > 0) {
+    c.executionCtx.waitUntil(
+      notifyApprovedBrosByEmail(c.env.RESEND_API_KEY, c.env.EMAIL_FROM, broEmails, {
+        taskId: id,
+        title,
+        neighborhood,
+        fixedPrice: split.basePrice,
+        broNetPayout: split.broNetPayout,
+        preferredSlot,
+        publicUrl,
+      }),
+    )
+  }
 
   return c.json({ taskId: id }, 201)
 })
@@ -1201,13 +1209,19 @@ app.post('/api/tasks/:id/accept', async (c) => {
   }
 
   const chosenApp = await c.env.DB.prepare(
-    `SELECT a.id, u.name AS bro_name, u.company_name, u.bro_type
+    `SELECT a.id, u.name AS bro_name, u.email AS bro_email, u.company_name, u.bro_type
      FROM applications a
      JOIN users u ON u.id = a.bro_id
      WHERE a.task_id = ? AND a.bro_id = ?`,
   )
     .bind(taskId, broId)
-    .first<{ id: string; bro_name: string; company_name: string; bro_type: string }>()
+    .first<{
+      id: string
+      bro_name: string
+      bro_email: string
+      company_name: string
+      bro_type: string
+    }>()
 
   if (!chosenApp) return c.json({ error: 'Candidatura Bro non trovata.' }, 404)
 
@@ -1240,10 +1254,21 @@ app.post('/api/tasks/:id/accept', async (c) => {
       broId,
       'task_assigned',
       `Sei stato scelto per "${task.title}"!`,
-      `Codice ${escrowRef} attivo. Apri la chat e il contatto WhatsApp per coordinarti.`,
+      `Codice ${escrowRef} attivo. Apri la chat su BROS per coordinarti.`,
       taskId,
     ),
   ])
+
+  const publicUrl = c.env.APP_PUBLIC_URL || new URL(c.req.url).origin
+  const taskUrl = `${publicUrl.replace(/\/$/, '')}/?annuncio=${encodeURIComponent(taskId)}`
+  c.executionCtx.waitUntil(
+    sendEmailNotification(c.env.RESEND_API_KEY, c.env.EMAIL_FROM, {
+      to: chosenApp.bro_email,
+      subject: `Sei stato scelto per "${task.title}" · ${escrowRef}`,
+      text: `Ciao ${chosenDisplay}, sei stato scelto su BROS per "${task.title}". Apri la chat qui: ${taskUrl}`,
+      html: `<p>Ciao <strong>${chosenDisplay}</strong>, sei stato scelto su BROS per <strong>${task.title}</strong> (${escrowRef}).</p><p><a href="${taskUrl}">Apri l'incarico e la chat</a></p>`,
+    }),
+  )
 
   return c.json({ escrowRef })
 })
@@ -1539,6 +1564,10 @@ app.patch('/api/admin/bros/:id/review', async (c) => {
   const decision = body.decision === 'rejected' ? 'rejected' : 'approved'
   const note = (body.note ?? '').trim()
 
+  const targetUser = await c.env.DB.prepare('SELECT email, name FROM users WHERE id = ?')
+    .bind(targetId)
+    .first<{ email: string; name: string }>()
+
   await c.env.DB.batch([
     c.env.DB.prepare(
       `UPDATE users
@@ -1557,6 +1586,27 @@ app.patch('/api/admin/bros/:id/review', async (c) => {
         : note || 'Carica una foto più nitida della Carta d’Identità dal tuo Profilo.',
     ),
   ])
+
+  if (targetUser?.email) {
+    const publicUrl = c.env.APP_PUBLIC_URL || new URL(c.req.url).origin
+    c.executionCtx.waitUntil(
+      sendEmailNotification(c.env.RESEND_API_KEY, c.env.EMAIL_FROM, {
+        to: targetUser.email,
+        subject:
+          decision === 'approved'
+            ? 'BROS · Identità verificata! Ora sei un Bro attivo'
+            : 'BROS · Verifica Carta d’Identità da ripetere',
+        text:
+          decision === 'approved'
+            ? `Ciao ${targetUser.name}, la tua Carta d’Identità è stata approvata! Accedi a BROS per candidarti agli annunci: ${publicUrl}`
+            : `Ciao ${targetUser.name}, la verifica del documento è stata respinta (${note || 'foto non leggibile'}). Accedi al tuo profilo per ricaricarla: ${publicUrl}`,
+        html:
+          decision === 'approved'
+            ? `<p>Ciao <strong>${targetUser.name}</strong>, la tua Carta d’Identità è stata approvata! Ora puoi candidarti agli annunci su <a href="${publicUrl}">BROS</a>.</p>`
+            : `<p>Ciao <strong>${targetUser.name}</strong>, la verifica del documento è da ripetere (${note || 'foto non leggibile'}). Accedi al profilo su <a href="${publicUrl}">BROS</a> per ricaricare la Carta d’Identità.</p>`,
+      }),
+    )
+  }
 
   console.log(JSON.stringify({ event: 'admin_bro_kyc_review', targetId, decision, by: user.id }))
   return c.json({ ok: true })
