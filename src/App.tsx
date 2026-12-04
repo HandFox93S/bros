@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ArrowRight,
   ArrowUpDown,
+  BadgeCheck,
   CheckCircle2,
   Loader2,
   MapPin,
   Plus,
   RefreshCw,
   Search,
+  Star,
+  Wrench,
 } from 'lucide-react'
 import { AdminDashboardView } from './components/AdminDashboardView'
 import { AuthModal } from './components/AuthModal'
@@ -25,6 +29,7 @@ import { api } from './lib/api'
 import type {
   AppTab,
   AuthUser,
+  BroDirectoryItem,
   FeeConfig,
   PlatformStats,
   TaskCategory,
@@ -52,6 +57,7 @@ export default function App() {
 
   const [tasks, setTasks] = useState<TaskSummary[]>([])
   const [myTasks, setMyTasks] = useState<TaskSummary[]>([])
+  const [featuredBros, setFeaturedBros] = useState<BroDirectoryItem[]>([])
   const [loadingTasks, setLoadingTasks] = useState(true)
 
   const [activeTab, setActiveTab] = useState<AppTab>('bacheca')
@@ -90,11 +96,12 @@ export default function App() {
 
   const loadBootstrap = useCallback(async () => {
     try {
-      const data = await api.bootstrap()
+      const [data, brosRes] = await Promise.all([api.bootstrap(), api.listBros({})])
       setUser(data.user)
       setFeeConfig(data.feeConfig)
       setStats(data.stats)
       setUnreadCount(data.unreadNotifications ?? 0)
+      setFeaturedBros(brosRes.bros.slice(0, 4))
     } catch {
       // Keep graceful defaults if unreachable
     }
@@ -450,6 +457,124 @@ export default function App() {
                 ))}
               </div>
             )}
+
+            {/* Home Section 2: Bro disponibili */}
+            {featuredBros.length > 0 && (
+              <section className="pt-4 space-y-3.5">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-xl font-extrabold text-[#18181B]">
+                      Bro disponibili nella tua zona
+                    </h2>
+                    <p className="text-xs text-[#52525B]">
+                      Profili con recensioni verificate pronti a rispondere ai tuoi annunci.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('bros')}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-bold text-[#E85D2A] hover:underline"
+                  >
+                    Vedi tutti ({stats.totalBros})
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {featuredBros.map((bro) => (
+                    <article
+                      key={bro.id}
+                      onClick={() => setActiveTab('bros')}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setActiveTab('bros')
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E6DFD3] bg-white p-4 transition-all hover:border-[#D4C9B8] hover:shadow-sm"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+                          style={{ backgroundColor: bro.avatarBg }}
+                        >
+                          {bro.initials}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-[#18181B]">
+                            {bro.name}
+                            {bro.verified && (
+                              <BadgeCheck
+                                className="h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </p>
+                          <p className="truncate text-[11px] font-semibold text-[#E85D2A]">
+                            {bro.specialty}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between border-t border-[#F0EAE0] pt-2.5 text-[11px] text-[#52525B]">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+                          {bro.neighborhood}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-[#18181B]">
+                          <Star
+                            className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
+                            aria-hidden="true"
+                          />
+                          {bro.rating.toFixed(1)} · {bro.completedJobs}
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Home Section 3: Call to Action — Diventa un Bro */}
+            <section className="pt-2">
+              <div className="flex flex-col items-start justify-between gap-5 rounded-3xl border border-[#27272A] bg-[#18181B] p-6 text-[#FAF8F4] sm:flex-row sm:items-center sm:p-8">
+                <div className="max-w-xl space-y-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A]/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FDBA74]">
+                    <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                    Guadagna nella tua città
+                  </span>
+                  <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+                    Hai manualità o tempo libero? Diventa un Bro.
+                  </h2>
+                  <p className="text-sm leading-relaxed text-[#D4D4D8]">
+                    Montaggio mobili, pulizie case vacanza, giardinaggio o piccole riparazioni:
+                    scegli solo i lavori a prezzo fisso che ti convengono, nessuna asta al ribasso e
+                    commissione trasparente 50/50.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    user
+                      ? setActiveTab('profilo')
+                      : setAuthModalState({
+                          open: true,
+                          mode: 'register',
+                          initialRole: 'bro',
+                          prompt:
+                            'Registrati gratuitamente come Bro per ricevere lavori nella tua zona.',
+                        })
+                  }
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#CF4B1B]"
+                >
+                  {user ? 'Completa il tuo profilo Bro' : 'Diventa un Bro gratis'}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
