@@ -31,7 +31,7 @@ export function MyJobsView({
           Accedi per vedere i tuoi annunci, candidature e chat
         </p>
         <p className="mt-1.5 text-sm text-[#52525B]">
-          Crea un profilo gratuito in 20 secondi oppure prova gli account pilota di Siracusa.
+          Crea un profilo gratuito in 20 secondi per pubblicare lavori o candidarti come Bro.
         </p>
         <button
           type="button"

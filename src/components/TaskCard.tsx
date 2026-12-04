@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   CalendarClock,
+  Camera,
   CheckCircle2,
   Clock,
   KeyRound,
@@ -67,7 +68,7 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
             ) : task.status === 'assigned' || task.status === 'awaiting_release' ? (
               <span className="inline-flex items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#ECFDF3] px-2 py-1 text-[11px] font-semibold text-[#15803D]">
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                {task.status === 'awaiting_release' ? 'In attesa conferma' : 'Assegnato · Escrow'}
+                {task.status === 'awaiting_release' ? 'In attesa conferma' : 'Assegnato'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-lg border border-[#D4C9B8] bg-[#F3EFE7] px-2 py-1 text-[11px] font-semibold text-[#3F3F46]">
@@ -79,7 +80,7 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
             {task.isRecurringHost && (
               <span className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FEF3C7] px-2 py-1 text-[11px] font-semibold text-[#92400E]">
                 <KeyRound className="h-3 w-3" aria-hidden="true" />
-                Host ricorrente
+                Casa vacanza
               </span>
             )}
           </div>
@@ -92,7 +93,7 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
                 e.stopPropagation()
                 onShare(task)
               }}
-              title="Condividi link annuncio su WhatsApp o Facebook"
+              title="Condividi link annuncio"
               aria-label={`Condividi annuncio ${task.title}`}
               className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] p-1.5 text-[#52525B] transition-colors hover:border-[#E85D2A] hover:text-[#E85D2A]"
             >
@@ -101,13 +102,33 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
           </div>
         </div>
 
-        {/* Title & description */}
-        <h3 className="mt-3 font-display text-lg font-bold leading-snug text-[#18181B] transition-colors group-hover:text-[#E85D2A]">
-          {task.title}
-        </h3>
-        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#52525B]">
-          {task.description}
-        </p>
+        {/* Title + optional photo thumbnail */}
+        <div className="mt-3 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-lg font-bold leading-snug text-[#18181B] transition-colors group-hover:text-[#E85D2A]">
+              {task.title}
+            </h3>
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#52525B]">
+              {task.description}
+            </p>
+          </div>
+          {task.coverPhoto && (
+            <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-[#E6DFD3]">
+              <img
+                src={task.coverPhoto}
+                alt={task.title}
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+              {task.photosCount > 1 && (
+                <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-md bg-[#18181B]/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <Camera className="h-2.5 w-2.5" aria-hidden="true" />
+                  {task.photosCount}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Metadata pills */}
         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#52525B]">
@@ -168,7 +189,7 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
             </div>
             {isBroView ? (
               <p className="font-mono-num text-[11px] font-semibold text-[#15803D]">
-                Incassi {formatEur(split.broNetPayout)} netti (−{formatEur(split.broFee)})
+                Incassi {formatEur(split.broNetPayout)} netti
               </p>
             ) : (
               <p className="font-mono-num text-[11px] font-medium text-[#52525B]">
@@ -185,17 +206,17 @@ export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardP
                 Tuo annuncio ·{' '}
                 {task.applicationsCount > 0
                   ? `${task.applicationsCount} candidature da valutare`
-                  : 'Condividi su WhatsApp/FB per ricevere Bro'}
+                  : 'Condividi il link per ricevere Bro'}
               </span>
             )}
             {isMine && task.status !== 'open' && (
               <span className="font-semibold text-[#15803D]">
-                Tuo annuncio · Chat & Escrow {task.escrowRef ?? ''}
+                Tuo annuncio · Chat & Rif. {task.escrowRef ?? ''}
               </span>
             )}
             {assignedToMe && (
               <span className="font-semibold text-[#15803D]">
-                Assegnato a te · Escrow {task.escrowRef ?? ''}
+                Assegnato a te · Rif. {task.escrowRef ?? ''}
               </span>
             )}
             {!assignedToMe && task.viewerHasApplied && (

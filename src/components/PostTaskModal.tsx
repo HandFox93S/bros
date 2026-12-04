@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { KeyRound, Loader2, Wrench, X } from 'lucide-react'
+import { Camera, KeyRound, Loader2, Trash2, Wrench, X } from 'lucide-react'
 import { CATEGORIES, CATEGORY_MAP, CITIES, SIRACUSA_ZONES } from '../data/catalog'
 import type { FeeConfig, TaskCategory, UrgencyLevel } from '../types'
+import { compressImageFile } from '../utils/image'
 import { CategoryIcon } from './CategoryIcon'
 import { SplitFeeTicket } from './SplitFeeTicket'
 
@@ -17,6 +18,7 @@ export interface NewTaskPayload {
   preferredSlot: string
   toolsProvided: boolean
   isRecurringHost: boolean
+  photos: string[]
 }
 
 interface PostTaskModalProps {
@@ -47,6 +49,8 @@ export function PostTaskModal({
   const [preferredSlot, setPreferredSlot] = useState('Domani · 11:00 – 13:30')
   const [toolsProvided, setToolsProvided] = useState(true)
   const [isRecurringHost, setIsRecurringHost] = useState(true)
+  const [photos, setPhotos] = useState<string[]>([])
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -60,6 +64,25 @@ export function PostTaskModal({
       setToolsProvided(true)
     } else {
       setIsRecurringHost(false)
+    }
+  }
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    if (files.length === 0) return
+    const remaining = Math.max(0, 3 - photos.length)
+    if (remaining === 0) return
+
+    setUploadingPhoto(true)
+    setError('')
+    try {
+      const compressed = await Promise.all(files.slice(0, remaining).map(compressImageFile))
+      setPhotos((prev) => [...prev, ...compressed].slice(0, 3))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore caricamento foto.')
+    } finally {
+      setUploadingPhoto(false)
+      e.target.value = ''
     }
   }
 
@@ -93,6 +116,7 @@ export function PostTaskModal({
         preferredSlot: preferredSlot.trim() || 'Da concordare',
         toolsProvided,
         isRecurringHost,
+        photos,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore durante la pubblicazione.')
@@ -115,7 +139,7 @@ export function PostTaskModal({
         <div className="flex items-center justify-between border-b border-[#E6DFD3] bg-[#FAF8F4] px-5 py-4 sm:px-6">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
-              Pubblica su BROS · Bacheca reale
+              Nuovo incarico a prezzo fisso
             </p>
             <h2 id="post-task-title" className="font-display text-xl font-bold text-[#18181B]">
               Di che mano hai bisogno?
@@ -132,6 +156,7 @@ export function PostTaskModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+          {/* Category selector */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-[#52525B] mb-2">
               1. Categoria del servizio
@@ -163,6 +188,7 @@ export function PostTaskModal({
             </div>
           </div>
 
+          {/* Title, description & real photo upload */}
           <div className="space-y-3">
             <div>
               <label htmlFor="task-title" className="block text-xs font-bold text-[#18181B] mb-1">
@@ -201,12 +227,63 @@ export function PostTaskModal({
                   setDescription(e.target.value)
                   setError('')
                 }}
-                placeholder="Specifica piano, misure, parcheggio, se hai già i materiali o se il Bro deve portare attrezzi..."
+                placeholder="Specifica piano, misure, parcheggio, materiali già presenti o attrezzi richiesti..."
                 className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#E85D2A] focus:outline-none focus:ring-2 focus:ring-[#E85D2A]/20"
               />
             </div>
+
+            {/* Real Photo Uploader */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-[#18181B]">
+                  Foto del lavoro (opzionale, max 3)
+                </span>
+                <span className="text-[11px] text-[#71717A]">{photos.length}/3 caricate</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {photos.map((src, idx) => (
+                  <div
+                    key={idx}
+                    className="relative h-20 w-24 overflow-hidden rounded-xl border border-[#E6DFD3]"
+                  >
+                    <img
+                      src={src}
+                      alt={`Foto lavoro ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Rimuovi foto"
+                      className="absolute right-1 top-1 cursor-pointer rounded-lg bg-[#18181B]/80 p-1 text-white hover:bg-red-600"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+
+                {photos.length < 3 && (
+                  <label className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#D4C9B8] bg-[#FAF8F4] px-4 text-xs font-semibold text-[#52525B] transition-colors hover:border-[#E85D2A] hover:text-[#E85D2A]">
+                    {uploadingPhoto ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{uploadingPhoto ? 'Ottimizzo...' : 'Aggiungi foto'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handlePhotoSelect}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
           </div>
 
+          {/* Location & timing */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="task-city" className="block text-xs font-bold text-[#18181B] mb-1">
@@ -257,7 +334,7 @@ export function PostTaskModal({
 
             <div>
               <label htmlFor="task-urgency" className="block text-xs font-bold text-[#18181B] mb-1">
-                Urgenza
+                Tempistica
               </label>
               <select
                 id="task-urgency"
@@ -314,6 +391,7 @@ export function PostTaskModal({
             </button>
           </div>
 
+          {/* Fixed Price + Live 50/50 Ticket */}
           <div className="space-y-3 rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -321,7 +399,7 @@ export function PostTaskModal({
                   3. Decidi il prezzo fisso del lavoro (€)
                 </label>
                 <p className="text-[11px] text-[#52525B]">
-                  Fascia tipica a Siracusa per {activeCategoryMeta.label}: €{' '}
+                  Media locale per {activeCategoryMeta.label}: €{' '}
                   {activeCategoryMeta.suggestedRange[0]} – € {activeCategoryMeta.suggestedRange[1]}
                 </p>
               </div>
@@ -377,6 +455,7 @@ export function PostTaskModal({
               feeConfig={feeConfig}
               activeRole="client"
               compact
+              showPlatformTake={false}
             />
           </div>
 
@@ -399,11 +478,11 @@ export function PostTaskModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || uploadingPhoto}
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              Pubblica annuncio ora
+              Pubblica annuncio
             </button>
           </div>
         </form>

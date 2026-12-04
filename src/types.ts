@@ -49,6 +49,9 @@ export interface AuthUser {
   isAdmin: boolean
   rating: number
   completedJobs: number
+  fiscalType: 'occasionale' | 'piva'
+  hasOwnTools: boolean
+  zonesCovered: string
 }
 
 export interface PlatformStats {
@@ -61,17 +64,38 @@ export interface PlatformStats {
   revenueEur: number
 }
 
+export interface BroDirectoryItem {
+  id: string
+  name: string
+  initials: string
+  avatarBg: string
+  city: string
+  neighborhood: string
+  specialty: string
+  bio: string
+  verified: boolean
+  rating: number
+  ratingCount: number
+  completedJobs: number
+  fiscalType: 'occasionale' | 'piva'
+  hasOwnTools: boolean
+  zonesCovered: string
+}
+
 export interface BroSummary {
   id: string
   name: string
   initials: string
   avatarBg: string
   city: string
+  neighborhood?: string
   rating: number
   completedJobs: number
   verified: boolean
   specialty: string
   bio: string
+  fiscalType?: 'occasionale' | 'piva'
+  hasOwnTools?: boolean
   phone?: string
 }
 
@@ -121,14 +145,57 @@ export interface TaskSummary {
   escrowRef?: string
   applicationsCount: number
   viewerHasApplied: boolean
+  coverPhoto?: string
+  photosCount: number
   createdAt: string
 }
 
 export interface TaskDetail extends TaskSummary {
   clientPhone?: string
+  photos: string[]
   applications: TaskApplication[]
   messages: ChatMessage[]
   review?: TaskReview
 }
 
-export type AppTab = 'bacheca' | 'miei_lavori' | 'modello'
+export interface NotificationItem {
+  id: string
+  type: string
+  title: string
+  body: string
+  taskId?: string
+  isRead: boolean
+  createdAt: string
+}
+
+export interface AdminUserRow {
+  id: string
+  name: string
+  email: string
+  phone: string
+  role: string
+  city: string
+  neighborhood: string
+  specialty: string
+  verified: boolean
+  isAdmin: boolean
+  rating: number
+  completedJobs: number
+  fiscalType: string
+  createdAt: string
+}
+
+export interface AdminTaskRow {
+  id: string
+  title: string
+  city: string
+  neighborhood: string
+  fixedPrice: number
+  status: string
+  escrowRef?: string
+  platformRevenue: number
+  clientName: string
+  createdAt: string
+}
+
+export type AppTab = 'bacheca' | 'bros' | 'come_funziona' | 'miei_lavori' | 'profilo' | 'admin'

@@ -12,13 +12,14 @@
     {
       "binding": "DB",
       "database_name": "bros-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "357bdf8b-7192-44ba-bf68-8d7465168710",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
     "APP_CITY_DEFAULT": "Siracusa",
-    "APP_PUBLIC_URL": "https://bros-siracusa.workers.dev"
+    "APP_PUBLIC_URL": "https://bros-siracusa.simoneterranova931008.workers.dev",
+    "ADMIN_EMAILS": "simoneterranova931008@gmail.com"
   },
   "observability": {
     "enabled": true,

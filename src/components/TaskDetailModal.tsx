@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ interface TaskDetailModalProps {
   onClose: () => void
   onRequireAuth: (message: string) => void
   onTaskMutated: (toastMessage: string) => void
+  onTaskDeleted: () => void
   onShareTask: (task: TaskDetail) => void
 }
 
@@ -42,12 +44,16 @@ export function TaskDetailModal({
   onClose,
   onRequireAuth,
   onTaskMutated,
+  onTaskDeleted,
   onShareTask,
 }: TaskDetailModalProps) {
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null)
+  const [confirmBroId, setConfirmBroId] = useState<string | null>(null)
+  const [acceptedTerms, setAcceptedTerms] = useState(true)
 
   const [applyNote, setApplyNote] = useState(
     'Ciao! Confermo la mia disponibilità al prezzo fisso indicato, porto tutto il necessario.',
@@ -82,7 +88,6 @@ export function TaskDetailModal({
     void loadDetail(false)
   }, [loadDetail])
 
-  // Auto-refresh live D1 chat & status every 5 seconds while modal is open
   useEffect(() => {
     const timer = window.setInterval(() => {
       void loadDetail(true)
@@ -110,11 +115,39 @@ export function TaskDetailModal({
     }
   }
 
-  const handleAcceptBro = async (broId: string) => {
+  const handleWithdraw = async () => {
     setActionLoading(true)
     setError('')
     try {
-      const res = await api.acceptBro(taskId, broId)
+      await api.withdrawApplication(taskId)
+      await loadDetail(true)
+      onTaskMutated('Candidatura ritirata.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore ritiro candidatura.')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const handleDeleteTask = async () => {
+    if (!window.confirm('Vuoi davvero chiudere e rimuovere questo annuncio dalla bacheca?')) return
+    setActionLoading(true)
+    try {
+      await api.deleteTask(taskId)
+      onTaskDeleted()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore chiusura annuncio.')
+      setActionLoading(false)
+    }
+  }
+
+  const handleConfirmAccept = async () => {
+    if (!confirmBroId || !acceptedTerms) return
+    setActionLoading(true)
+    setError('')
+    try {
+      const res = await api.acceptBro(taskId, confirmBroId)
+      setConfirmBroId(null)
       await loadDetail(true)
       onTaskMutated(`Bro confermato! Prenotazione protetta ${res.escrowRef} attiva.`)
     } catch (err) {
@@ -146,7 +179,7 @@ export function TaskDetailModal({
     try {
       await api.markDone(taskId)
       await loadDetail(true)
-      onTaskMutated('Lavoro segnato come completato! Il cliente può ora sbloccare l’Escrow.')
+      onTaskMutated('Lavoro segnato come completato! Il cliente può ora sbloccare il pagamento.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore aggiornamento stato.')
     } finally {
@@ -160,7 +193,7 @@ export function TaskDetailModal({
     try {
       await api.releasePayment(taskId, reviewRating, reviewComment)
       await loadDetail(true)
-      onTaskMutated('Pagamento sbloccato e recensione pubblicata!')
+      onTaskMutated('Lavoro completato e recensione pubblicata!')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore sblocco pagamento.')
     } finally {
@@ -172,9 +205,9 @@ export function TaskDetailModal({
   const isAssignedBro = Boolean(user && task && task.assignedBroId === user.id)
   const isParticipant = isClientOwner || isAssignedBro
   const assignedApp = task?.applications.find((a) => a.bro.id === task.assignedBroId)
+  const confirmingApp = task?.applications.find((a) => a.bro.id === confirmBroId)
   const counterpartPhone = isClientOwner ? assignedApp?.bro.phone : task?.clientPhone
   const counterpartName = isClientOwner ? assignedApp?.bro.name : task?.clientName
-
   const split = task ? calculateSplitFee(task.fixedPrice, feeConfig) : null
 
   return (
@@ -231,7 +264,7 @@ export function TaskDetailModal({
                   {task.isRecurringHost && (
                     <span className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FEF3C7] px-2 py-1 text-[11px] font-semibold text-[#92400E]">
                       <KeyRound className="h-3 w-3" aria-hidden="true" />
-                      Casa vacanza / Host
+                      Casa vacanza
                     </span>
                   )}
                 </div>
@@ -253,6 +286,18 @@ export function TaskDetailModal({
                   <Share2 className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Condividi</span>
                 </button>
+                {isClientOwner && task.status === 'open' && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteTask}
+                    disabled={actionLoading}
+                    title="Chiudi e rimuovi annuncio"
+                    aria-label="Chiudi e rimuovi annuncio"
+                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-white p-2 text-[#52525B] transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
@@ -273,6 +318,26 @@ export function TaskDetailModal({
                 >
                   {error}
                 </p>
+              )}
+
+              {/* Photo gallery */}
+              {task.photos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {task.photos.map((src, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setLightboxPhoto(src)}
+                      className="group relative aspect-4/3 cursor-pointer overflow-hidden rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4]"
+                    >
+                      <img
+                        src={src}
+                        alt={`Foto ${idx + 1} di ${task.title}`}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    </button>
+                  ))}
+                </div>
               )}
 
               {/* Key facts bar */}
@@ -325,7 +390,7 @@ export function TaskDetailModal({
                         )}
                       </p>
                       <p className="text-xs text-[#52525B]">
-                        Pubblicato {task.createdAt} · Contatto protetto fino a conferma Escrow
+                        Pubblicato {task.createdAt} · Contatto privato fino alla conferma
                       </p>
                     </div>
                   </div>
@@ -341,30 +406,100 @@ export function TaskDetailModal({
                 basePrice={task.fixedPrice}
                 feeConfig={feeConfig}
                 activeRole={isClientOwner ? 'client' : 'bro'}
+                showPlatformTake={false}
               />
 
               {/* ======================== CASE 1: TASK OPEN ======================== */}
               {task.status === 'open' && (
                 <>
+                  {/* Confirm Escrow Checkout Box when Client picks a Bro */}
+                  {isClientOwner && confirmingApp && (
+                    <div className="rounded-2xl border-2 border-[#E85D2A] bg-[#FFF1EB]/70 p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-lg font-bold text-[#18181B]">
+                          Conferma incarico con {confirmingApp.bro.name}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmBroId(null)}
+                          className="cursor-pointer text-xs font-semibold text-[#52525B] hover:text-[#18181B]"
+                        >
+                          Annulla
+                        </button>
+                      </div>
+                      <div className="rounded-xl border border-[#E6DFD3] bg-white p-3.5 text-xs space-y-1.5">
+                        <div className="flex justify-between">
+                          <span className="text-[#52525B]">Compenso fisso concordato</span>
+                          <strong className="font-mono-num">{formatEur(split.basePrice)}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#52525B]">Quota protezione BROS (50%)</span>
+                          <strong className="font-mono-num text-[#C2410C]">
+                            + {formatEur(split.clientFee)}
+                          </strong>
+                        </div>
+                        <div className="flex justify-between border-t border-[#F0EAE0] pt-1.5 text-sm font-bold">
+                          <span>Totale prenotazione protetta</span>
+                          <span className="font-mono-num">{formatEur(split.clientTotal)}</span>
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-start gap-2 text-xs text-[#52525B]">
+                        <input
+                          type="checkbox"
+                          checked={acceptedTerms}
+                          onChange={(e) => setAcceptedTerms(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 rounded accent-[#E85D2A]"
+                        />
+                        <span>
+                          Confermo l’incarico a prezzo fisso: si attiveranno subito il codice
+                          prenotazione BROS, la chat diretta e lo sblocco del numero WhatsApp.
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={!acceptedTerms || actionLoading}
+                        onClick={handleConfirmAccept}
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E85D2A] px-4 py-3 text-sm font-bold text-white hover:bg-[#CF4B1B] disabled:opacity-60"
+                      >
+                        {actionLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Lock className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        Conferma Bro & Attiva protezione ({formatEur(split.clientTotal)})
+                      </button>
+                    </div>
+                  )}
+
                   {/* Non-owner view: Apply as Bro */}
                   {!isClientOwner && (
                     <div className="rounded-2xl border border-[#BBF7D0] bg-[#ECFDF3]/60 p-5">
                       {task.viewerHasApplied ? (
-                        <div className="flex items-start gap-3">
-                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#15803D]" />
-                          <div>
-                            <p className="font-display text-base font-bold text-[#18181B]">
-                              Candidatura inviata al prezzo fisso di {formatEur(task.fixedPrice)}!
-                            </p>
-                            <p className="text-xs text-[#52525B]">
-                              Appena {task.clientName} ti seleziona, si sbloccheranno la chat
-                              diretta, il contatto WhatsApp e l’incasso netto di{' '}
-                              <strong className="font-mono-num text-[#15803D]">
-                                {formatEur(split.broNetPayout)}
-                              </strong>
-                              .
-                            </p>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-start gap-3">
+                            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#15803D]" />
+                            <div>
+                              <p className="font-display text-base font-bold text-[#18181B]">
+                                Candidatura inviata al prezzo fisso di {formatEur(task.fixedPrice)}!
+                              </p>
+                              <p className="text-xs text-[#52525B]">
+                                Appena {task.clientName} ti conferma, riceverai notifica e si
+                                sbloccheranno chat diretta e WhatsApp (netto{' '}
+                                <strong className="font-mono-num text-[#15803D]">
+                                  {formatEur(split.broNetPayout)}
+                                </strong>
+                                ).
+                              </p>
+                            </div>
                           </div>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={handleWithdraw}
+                            className="shrink-0 cursor-pointer rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2 text-xs font-bold text-[#52525B] hover:border-red-300 hover:text-red-700"
+                          >
+                            Ritira candidatura
+                          </button>
                         </div>
                       ) : (
                         <form onSubmit={handleApply} className="space-y-3">
@@ -459,8 +594,8 @@ export function TaskDetailModal({
                           Nessuna candidatura ricevuta ancora
                         </p>
                         <p className="mt-1 text-xs text-[#52525B]">
-                          Condividi il link diretto di questo annuncio su WhatsApp o nei gruppi
-                          locali di {task.city} per ricevere candidature ordinate e verificate!
+                          Condividi il link di questo annuncio su WhatsApp o nei gruppi di{' '}
+                          {task.city} per ricevere candidature ordinate e con recensioni!
                         </p>
                       </div>
                     ) : (
@@ -498,7 +633,10 @@ export function TaskDetailModal({
                                     </span>
                                   </div>
                                   <p className="text-xs text-[#52525B]">
-                                    {app.bro.specialty} · {app.bro.city}
+                                    {app.bro.specialty} ·{' '}
+                                    {app.bro.fiscalType === 'piva'
+                                      ? 'P.IVA'
+                                      : 'Prestazione occasionale'}
                                   </p>
                                   <p className="mt-2 rounded-xl bg-[#FAF8F4] px-3 py-2 text-sm text-[#27272A]">
                                     “{app.message}”
@@ -514,11 +652,11 @@ export function TaskDetailModal({
                                 <button
                                   type="button"
                                   disabled={actionLoading}
-                                  onClick={() => handleAcceptBro(app.bro.id)}
+                                  onClick={() => setConfirmBroId(app.bro.id)}
                                   className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] disabled:opacity-60"
                                 >
                                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Scegli & Blocca {formatEur(split.clientTotal)}
+                                  Scegli questo Bro
                                 </button>
                               )}
                             </div>
@@ -542,7 +680,7 @@ export function TaskDetailModal({
                         <div>
                           <p className="font-display text-base font-bold text-[#14532D]">
                             {task.status === 'awaiting_release'
-                              ? 'Lavoro terminato — pronto per sblocco Escrow'
+                              ? 'Lavoro terminato — pronto per la conferma finale'
                               : `Prenotazione protetta ${task.escrowRef ?? ''} (${formatEur(split.clientTotal)})`}
                           </p>
                           <p className="text-xs text-[#166534]">
@@ -569,7 +707,6 @@ export function TaskDetailModal({
                       )}
                     </div>
 
-                    {/* Unlocked direct phone/WhatsApp ONLY for confirmed participants */}
                     {isParticipant && counterpartPhone && (
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#86EFAC] bg-white px-3.5 py-2.5 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#18181B]">
@@ -589,15 +726,14 @@ export function TaskDetailModal({
                     )}
                   </div>
 
-                  {/* Direct Persistent D1 Chat (only participants) */}
                   {isParticipant ? (
                     <div className="rounded-2xl border border-[#E6DFD3] bg-white overflow-hidden">
                       <div className="flex items-center justify-between border-b border-[#E6DFD3] bg-[#FAF8F4] px-4 py-2.5">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
                           <MessageSquare className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-                          Chat diretta salvata su BROS
+                          Chat diretta BROS
                         </span>
-                        <span className="text-[11px] text-[#52525B]">Aggiornamento live</span>
+                        <span className="text-[11px] text-[#52525B]">Protetta e salvata</span>
                       </div>
 
                       <div className="max-h-52 space-y-2.5 overflow-y-auto p-4 bg-[#FAF8F4]/40">
@@ -655,12 +791,11 @@ export function TaskDetailModal({
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-4 text-xs text-[#52525B]">
-                      Questo lavoro è già stato assegnato a un Bro verificato. La chat e i contatti
-                      sono riservati alle parti coinvolte.
+                      Questo lavoro è già stato assegnato. Chat e contatti sono riservati alle parti
+                      coinvolte.
                     </div>
                   )}
 
-                  {/* Client Release & Review Box */}
                   {isClientOwner && (
                     <div className="rounded-2xl border border-[#FDBA74] bg-[#FFF1EB]/60 p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -670,11 +805,11 @@ export function TaskDetailModal({
                         <Sparkles className="h-4 w-4 text-[#E85D2A]" aria-hidden="true" />
                       </div>
                       <p className="text-xs text-[#52525B]">
-                        Confermando il completamento, BROS sblocca{' '}
+                        Confermando il completamento, BROS registra il rilascio di{' '}
                         <strong className="font-mono-num text-[#15803D]">
                           {formatEur(split.broNetPayout)}
                         </strong>{' '}
-                        al Bro e aggiorna le recensioni verificate.
+                        al Bro e pubblica la tua recensione verificata.
                       </p>
 
                       <div className="flex items-center gap-1.5">
@@ -729,16 +864,12 @@ export function TaskDetailModal({
                     <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#15803D]" />
                     <div className="flex-1">
                       <h3 className="font-display text-lg font-bold text-[#18181B]">
-                        Lavoro completato e pagamento sbloccato!
+                        Lavoro completato!
                       </h3>
                       <p className="mt-1 text-xs text-[#52525B]">
                         Rif. <strong>{task.escrowRef ?? 'BROS'}</strong> · Netto Bro:{' '}
                         <strong className="font-mono-num text-[#15803D]">
                           {formatEur(split.broNetPayout)}
-                        </strong>{' '}
-                        · Mediazione 50/50:{' '}
-                        <strong className="font-mono-num text-[#18181B]">
-                          {formatEur(split.platformRevenue)}
                         </strong>
                       </p>
                       {task.review && (
@@ -766,6 +897,20 @@ export function TaskDetailModal({
           </>
         )}
       </div>
+
+      {/* Lightbox for full-size photo inspection */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <img
+            src={lightboxPhoto}
+            alt="Foto ingrandita"
+            className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain"
+          />
+        </div>
+      )}
     </div>
   )
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Loader2, LogIn, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react'
+import { Loader2, LogIn, ShieldCheck, UserPlus, X } from 'lucide-react'
 import { CITIES, SIRACUSA_ZONES } from '../data/catalog'
 import { api } from '../lib/api'
 import type { AuthUser, UserRole } from '../types'
 
 interface AuthModalProps {
   initialMode?: 'login' | 'register'
+  initialRole?: UserRole
   promptMessage?: string
   onClose: () => void
   onAuthenticated: (user: AuthUser, message: string) => void
@@ -15,6 +16,7 @@ const REGISTER_CITIES = CITIES.filter((c) => c !== 'Tutte le città')
 
 export function AuthModal({
   initialMode = 'register',
+  initialRole = 'both',
   promptMessage,
   onClose,
   onAuthenticated,
@@ -23,15 +25,15 @@ export function AuthModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // Form fields
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<UserRole>('both')
+  const [role, setRole] = useState<UserRole>(initialRole)
   const [city, setCity] = useState('Siracusa')
   const [neighborhood, setNeighborhood] = useState('Ortigia')
   const [specialty, setSpecialty] = useState('')
+  const [fiscalType, setFiscalType] = useState<'occasionale' | 'piva'>('occasionale')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -48,6 +50,8 @@ export function AuthModal({
           city,
           neighborhood,
           specialty,
+          fiscalType,
+          zonesCovered: `${city}, ${neighborhood}`,
         })
         onAuthenticated(res.user, `Benvenuto su BROS, ${res.user.name.split(' ')[0]}!`)
       } else {
@@ -56,24 +60,6 @@ export function AuthModal({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Si è verificato un errore.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleQuickPilot = async (profile: 'client' | 'bro') => {
-    setError('')
-    setLoading(true)
-    try {
-      const res = await api.demoLogin(profile)
-      onAuthenticated(
-        res.user,
-        profile === 'client'
-          ? `Accesso rapido come ${res.user.name} (Host Ortigia · Admin)`
-          : `Accesso rapido come ${res.user.name} (Bro verificato Siracusa)`,
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore accesso rapido.')
     } finally {
       setLoading(false)
     }
@@ -94,7 +80,7 @@ export function AuthModal({
         <div className="flex items-center justify-between border-b border-[#E6DFD3] bg-[#FAF8F4] px-5 py-4 sm:px-6">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
-              BROS Siracusa · Account reale su D1
+              BROS Siracusa
             </p>
             <h2 id="auth-modal-title" className="font-display text-xl font-bold text-[#18181B]">
               {mode === 'register' ? 'Crea il tuo profilo gratuito' : 'Accedi al tuo account'}
@@ -160,7 +146,7 @@ export function AuthModal({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Es. Simone Rossi"
+                    placeholder="Es. Marco Rinaldi"
                     className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
                   />
                 </div>
@@ -211,19 +197,21 @@ export function AuthModal({
             {mode === 'register' && (
               <div>
                 <label htmlFor="auth-phone" className="block text-xs font-bold text-[#18181B] mb-1">
-                  Numero WhatsApp / Telefono{' '}
-                  <span className="font-normal text-[#71717A]">
-                    (visibile solo dopo conferma Escrow)
-                  </span>
+                  Numero WhatsApp / Telefono
                 </label>
                 <input
                   id="auth-phone"
                   type="tel"
+                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+39 333 123 4567"
                   className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
                 />
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-[#15803D]">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Resta privato: si sblocca solo alla persona confermata su un lavoro.
+                </p>
               </div>
             )}
 
@@ -271,7 +259,7 @@ export function AuthModal({
                       htmlFor="auth-zone"
                       className="block text-xs font-bold text-[#18181B] mb-1"
                     >
-                      Zona / Quartiere
+                      Zona principale
                     </label>
                     {city === 'Siracusa' ? (
                       <select
@@ -300,21 +288,48 @@ export function AuthModal({
                 </div>
 
                 {(role === 'bro' || role === 'both') && (
-                  <div>
-                    <label
-                      htmlFor="auth-spec"
-                      className="block text-xs font-bold text-[#18181B] mb-1"
-                    >
-                      Cosa sai fare meglio? (opzionale)
-                    </label>
-                    <input
-                      id="auth-spec"
-                      type="text"
-                      value={specialty}
-                      onChange={(e) => setSpecialty(e.target.value)}
-                      placeholder="Es. Montaggio mobili, pulizie case vacanza, giardinaggio..."
-                      className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-                    />
+                  <div className="space-y-2.5 rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-3.5">
+                    <div>
+                      <label
+                        htmlFor="auth-spec"
+                        className="block text-xs font-bold text-[#18181B] mb-1"
+                      >
+                        Specialità principale (visibile ai clienti)
+                      </label>
+                      <input
+                        id="auth-spec"
+                        type="text"
+                        value={specialty}
+                        onChange={(e) => setSpecialty(e.target.value)}
+                        placeholder="Es. Pulizie case vacanza, montaggio mobili, giardinaggio..."
+                        className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3 py-2 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#18181B]">Inquadramento:</span>
+                      <button
+                        type="button"
+                        onClick={() => setFiscalType('occasionale')}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                          fiscalType === 'occasionale'
+                            ? 'border-[#18181B] bg-[#18181B] text-white'
+                            : 'border-[#D4C9B8] bg-white text-[#52525B]'
+                        }`}
+                      >
+                        Occasionale
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFiscalType('piva')}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                          fiscalType === 'piva'
+                            ? 'border-[#18181B] bg-[#18181B] text-white'
+                            : 'border-[#D4C9B8] bg-white text-[#52525B]'
+                        }`}
+                      >
+                        Partita IVA
+                      </button>
+                    </div>
                   </div>
                 )}
               </>
@@ -335,40 +350,9 @@ export function AuthModal({
               className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E85D2A] px-4 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] disabled:opacity-60"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {mode === 'register' ? 'Crea account e inizia' : 'Accedi a BROS'}
+              {mode === 'register' ? 'Crea account gratuito' : 'Accedi a BROS'}
             </button>
           </form>
-
-          {/* Quick pilot test accounts */}
-          <div className="border-t border-[#F0EAE0] pt-4">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-2">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
-              Accesso rapido account pilota Siracusa
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickPilot('client')}
-                className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-left transition-colors hover:border-[#E85D2A] disabled:opacity-50"
-              >
-                <p className="text-xs font-bold text-[#18181B]">Marco Rinaldi (Host Ortigia)</p>
-                <p className="text-[11px] text-[#52525B]">Testa lato Cliente + Admin</p>
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickPilot('bro')}
-                className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2 text-left transition-colors hover:border-[#15803D] disabled:opacity-50"
-              >
-                <p className="flex items-center gap-1 text-xs font-bold text-[#18181B]">
-                  <Wrench className="h-3 w-3 text-[#15803D]" aria-hidden="true" />
-                  Luca Bianchi (Bro Siracusa)
-                </p>
-                <p className="text-[11px] text-[#52525B]">Testa lato Bro + Candidature</p>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,10 @@
 import type {
+  AdminTaskRow,
+  AdminUserRow,
   AuthUser,
+  BroDirectoryItem,
   FeeConfig,
+  NotificationItem,
   PlatformStats,
   TaskCategory,
   TaskDetail,
@@ -28,9 +32,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   bootstrap() {
-    return request<{ user: AuthUser | null; feeConfig: FeeConfig; stats: PlatformStats }>(
-      '/api/bootstrap',
-    )
+    return request<{
+      user: AuthUser | null
+      feeConfig: FeeConfig
+      unreadNotifications: number
+      stats: PlatformStats
+    }>('/api/bootstrap')
   },
 
   register(payload: {
@@ -43,6 +50,9 @@ export const api = {
     neighborhood: string
     specialty?: string
     bio?: string
+    fiscalType?: 'occasionale' | 'piva'
+    hasOwnTools?: boolean
+    zonesCovered?: string
   }) {
     return request<{ user: AuthUser }>('/api/auth/register', {
       method: 'POST',
@@ -57,30 +67,61 @@ export const api = {
     })
   },
 
-  demoLogin(profile: 'client' | 'bro') {
-    return request<{ user: AuthUser }>('/api/auth/demo-login', {
-      method: 'POST',
-      body: JSON.stringify({ profile }),
-    })
-  },
-
   logout() {
     return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
   },
 
+  updateProfile(payload: {
+    name: string
+    phone: string
+    role: UserRole
+    city: string
+    neighborhood: string
+    specialty: string
+    bio: string
+    fiscalType: 'occasionale' | 'piva'
+    hasOwnTools: boolean
+    zonesCovered: string
+  }) {
+    return request<{ user: AuthUser }>('/api/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listBros(filters: { city?: string; q?: string }) {
+    const params = new URLSearchParams()
+    if (filters.city && filters.city !== 'Tutte le città') params.set('city', filters.city)
+    if (filters.q?.trim()) params.set('q', filters.q.trim())
+    const qs = params.toString()
+    return request<{ bros: BroDirectoryItem[] }>(`/api/bros${qs ? `?${qs}` : ''}`)
+  },
+
+  listNotifications() {
+    return request<{ notifications: NotificationItem[]; unreadCount: number }>('/api/notifications')
+  },
+
+  markNotificationsRead() {
+    return request<{ ok: boolean }>('/api/notifications/read', { method: 'POST' })
+  },
+
   listTasks(filters: {
     city?: string
+    zone?: string
     category?: string
     urgency?: string
     open?: boolean
+    sort?: string
     q?: string
     mine?: boolean
   }) {
     const params = new URLSearchParams()
     if (filters.city && filters.city !== 'Tutte le città') params.set('city', filters.city)
+    if (filters.zone && filters.zone !== 'Tutte le zone') params.set('zone', filters.zone)
     if (filters.category && filters.category !== 'all') params.set('category', filters.category)
     if (filters.urgency && filters.urgency !== 'all') params.set('urgency', filters.urgency)
     if (filters.open) params.set('open', '1')
+    if (filters.sort && filters.sort !== 'newest') params.set('sort', filters.sort)
     if (filters.q?.trim()) params.set('q', filters.q.trim())
     if (filters.mine) params.set('mine', '1')
     const qs = params.toString()
@@ -103,6 +144,7 @@ export const api = {
     preferredSlot: string
     toolsProvided: boolean
     isRecurringHost: boolean
+    photos?: string[]
   }) {
     return request<{ taskId: string }>('/api/tasks', {
       method: 'POST',
@@ -110,10 +152,22 @@ export const api = {
     })
   },
 
+  deleteTask(taskId: string) {
+    return request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+      method: 'DELETE',
+    })
+  },
+
   applyToTask(taskId: string, message: string, availabilitySlot: string) {
     return request<{ applicationId: string }>(`/api/tasks/${encodeURIComponent(taskId)}/apply`, {
       method: 'POST',
       body: JSON.stringify({ message, availabilitySlot }),
+    })
+  },
+
+  withdrawApplication(taskId: string) {
+    return request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}/apply`, {
+      method: 'DELETE',
     })
   },
 
@@ -141,6 +195,17 @@ export const api = {
     return request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}/release`, {
       method: 'POST',
       body: JSON.stringify({ rating, comment }),
+    })
+  },
+
+  getAdminOverview() {
+    return request<{ users: AdminUserRow[]; tasks: AdminTaskRow[] }>('/api/admin/overview')
+  },
+
+  setUserVerified(userId: string, verified: boolean) {
+    return request<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ verified }),
     })
   },
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ArrowUpDown,
   CheckCircle2,
   Loader2,
   MapPin,
@@ -8,19 +9,22 @@ import {
   Scale,
   Search,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
+  Users,
   Zap,
 } from 'lucide-react'
+import { AdminDashboardView } from './components/AdminDashboardView'
 import { AuthModal } from './components/AuthModal'
-import { BusinessModelView } from './components/BusinessModelView'
+import { BrosDirectoryView } from './components/BrosDirectoryView'
 import { CategoryIcon } from './components/CategoryIcon'
+import { HowItWorksView } from './components/HowItWorksView'
+import { LegalModal, type LegalDocType } from './components/LegalModal'
 import { MyJobsView } from './components/MyJobsView'
 import { Navbar } from './components/Navbar'
 import { PostTaskModal, type NewTaskPayload } from './components/PostTaskModal'
+import { ProfileView } from './components/ProfileView'
 import { TaskCard } from './components/TaskCard'
 import { TaskDetailModal } from './components/TaskDetailModal'
-import { CATEGORIES, CITIES } from './data/catalog'
+import { CATEGORIES, CITIES, SIRACUSA_ZONES } from './data/catalog'
 import { api } from './lib/api'
 import type {
   AppTab,
@@ -30,6 +34,7 @@ import type {
   TaskCategory,
   TaskSummary,
   UrgencyLevel,
+  UserRole,
 } from './types'
 import { calculateSplitFee, DEFAULT_FEE_CONFIG, formatEur } from './utils/fees'
 
@@ -47,6 +52,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [feeConfig, setFeeConfig] = useState<FeeConfig>(DEFAULT_FEE_CONFIG)
   const [stats, setStats] = useState<PlatformStats>(EMPTY_STATS)
+  const [unreadCount, setUnreadCount] = useState(0)
 
   const [tasks, setTasks] = useState<TaskSummary[]>([])
   const [myTasks, setMyTasks] = useState<TaskSummary[]>([])
@@ -54,10 +60,12 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('bacheca')
 
-  // Filters (Siracusa-first, or all cities)
+  // Filters
   const [selectedCategory, setSelectedCategory] = useState<TaskCategory | 'all'>('all')
   const [selectedCity, setSelectedCity] = useState<string>('Tutte le città')
+  const [selectedZone, setSelectedZone] = useState<string>('Tutte le zone')
   const [selectedUrgency, setSelectedUrgency] = useState<UrgencyLevel | 'all'>('all')
+  const [sortBy, setSortBy] = useState<string>('newest')
   const [searchQuery, setSearchQuery] = useState('')
   const [showOnlyOpen, setShowOnlyOpen] = useState(false)
 
@@ -67,9 +75,11 @@ export default function App() {
     return params.get('annuncio')
   })
   const [isPostModalOpen, setIsPostModalOpen] = useState(false)
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null)
   const [authModalState, setAuthModalState] = useState<{
     open: boolean
     mode: 'login' | 'register'
+    initialRole?: UserRole
     prompt?: string
     afterAuth?: 'post'
   }>({ open: false, mode: 'register' })
@@ -88,6 +98,7 @@ export default function App() {
       setUser(data.user)
       setFeeConfig(data.feeConfig)
       setStats(data.stats)
+      setUnreadCount(data.unreadNotifications ?? 0)
     } catch {
       // Keep graceful defaults if unreachable
     }
@@ -99,9 +110,11 @@ export default function App() {
       const [boardRes, mineRes] = await Promise.all([
         api.listTasks({
           city: selectedCity,
+          zone: selectedZone,
           category: selectedCategory,
           urgency: selectedUrgency,
           open: showOnlyOpen,
+          sort: sortBy,
           q: searchQuery,
         }),
         api.listTasks({ mine: true }),
@@ -113,7 +126,16 @@ export default function App() {
     } finally {
       setLoadingTasks(false)
     }
-  }, [selectedCity, selectedCategory, selectedUrgency, showOnlyOpen, searchQuery, triggerToast])
+  }, [
+    selectedCity,
+    selectedZone,
+    selectedCategory,
+    selectedUrgency,
+    showOnlyOpen,
+    sortBy,
+    searchQuery,
+    triggerToast,
+  ])
 
   useEffect(() => {
     void loadBootstrap()
@@ -126,7 +148,6 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [loadTasks, user?.id])
 
-  // Keep shareable URL query parameter in sync when opening/closing a task
   const handleSelectTask = (taskId: string | null) => {
     setSelectedTaskId(taskId)
     const url = new URL(window.location.href)
@@ -149,7 +170,7 @@ export default function App() {
         return
       }
       await navigator.clipboard.writeText(shareText)
-      triggerToast('Testo + link annuncio copiati! Incollali su WhatsApp o Facebook.')
+      triggerToast('Link + messaggio copiati! Ora puoi incollarli su WhatsApp o Facebook.')
     } catch {
       window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener')
     }
@@ -160,7 +181,8 @@ export default function App() {
       setAuthModalState({
         open: true,
         mode: 'register',
-        prompt: 'Crea un account gratuito (o usa l’accesso rapido Siracusa) per pubblicare il tuo annuncio.',
+        initialRole: 'client',
+        prompt: 'Crea un profilo gratuito in 20 secondi per pubblicare il tuo lavoro.',
         afterAuth: 'post',
       })
       return
@@ -174,13 +196,17 @@ export default function App() {
     setActiveTab('bacheca')
     await Promise.all([loadTasks(), loadBootstrap()])
     handleSelectTask(res.taskId)
-    triggerToast('Annuncio pubblicato su BROS! Condividilo su WhatsApp o Facebook.')
+    triggerToast('Annuncio pubblicato! Condividilo su WhatsApp o Facebook per ricevere candidature.')
   }
 
   const handleLogout = async () => {
     await api.logout()
     setUser(null)
     setMyTasks([])
+    setUnreadCount(0)
+    if (activeTab === 'profilo' || activeTab === 'admin' || activeTab === 'miei_lavori') {
+      setActiveTab('bacheca')
+    }
     await loadTasks()
     triggerToast('Disconnessione effettuata.')
   }
@@ -188,7 +214,7 @@ export default function App() {
   const handleSaveGlobalFeeConfig = async (nextConfig: FeeConfig) => {
     const res = await api.updateFeeConfig(nextConfig)
     setFeeConfig(res.feeConfig)
-    triggerToast('Tariffa globale 50/50 salvata su Cloudflare D1!')
+    triggerToast('Tariffa globale 50/50 salvata!')
   }
 
   const heroExampleSplit = calculateSplitFee(65, feeConfig)
@@ -199,23 +225,25 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         user={user}
-        onOpenAuth={() => setAuthModalState({ open: true, mode: 'register' })}
-        onLogout={handleLogout}
+        unreadCount={unreadCount}
+        onUnreadChange={setUnreadCount}
+        onOpenAuth={() => setAuthModalState({ open: true, mode: 'login' })}
         onOpenPostModal={handleOpenPostModal}
+        onOpenTaskFromNotification={(taskId) => handleSelectTask(taskId)}
         myItemsCount={myTasks.length}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {activeTab === 'bacheca' && (
           <div className="space-y-6">
-            {/* Editorial Siracusa Hero */}
+            {/* Consumer Hero */}
             <section className="bros-grid-bg relative overflow-hidden rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-xs sm:p-8">
               <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7 space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1EB] px-3 py-1 text-xs font-bold text-[#C2410C] border border-[#FDBA74]/70">
                       <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                      Siracusa & Ortigia · Prezzo fisso zero caos
+                      Siracusa, Ortigia & Provincia
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-3 py-1 text-xs font-bold text-[#15803D] border border-[#BBF7D0]">
                       <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -224,14 +252,14 @@ export default function App() {
                   </div>
 
                   <h1 className="font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-[#18181B] sm:text-5xl">
-                    Ti serve una mano a Siracusa?{' '}
+                    Ti serve una mano oggi?{' '}
                     <span className="text-[#E85D2A]">Fissi il prezzo, scegli il tuo Bro.</span>
                   </h1>
 
                   <p className="max-w-xl text-sm leading-relaxed text-[#52525B] sm:text-base">
-                    Pulizie turnover per case vacanza a Ortigia, montaggio mobili, giardini al mare,
-                    piccola idraulica. Addio ai 40 commenti <em>“scrivimi in privato”</em> sui gruppi
-                    Facebook: qui vedi subito prezzo, recensioni e fee divisa <strong>50/50</strong>.
+                    Pulizie turnover per case vacanza a Ortigia, montaggio mobili, giardinaggio,
+                    piccola idraulica e riparazioni. Pubblica con foto e prezzo fisso: zero caos,
+                    profili con recensioni e fee divisa <strong>50/50</strong>.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -241,38 +269,28 @@ export default function App() {
                       className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B]"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
-                      Pubblica un lavoretto
+                      Pubblica un lavoro
                     </button>
-                    {!user ? (
-                      <button
-                        type="button"
-                        onClick={() => setAuthModalState({ open: true, mode: 'register' })}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4C9B8] bg-[#FAF8F4] px-4 py-3 text-sm font-bold text-[#18181B] transition-colors hover:border-[#18181B]"
-                      >
-                        Registrati come Bro o Cliente
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('modello')}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4C9B8] bg-[#FAF8F4] px-4 py-3 text-sm font-bold text-[#18181B] transition-colors hover:border-[#18181B]"
-                      >
-                        <SlidersHorizontal className="h-4 w-4 text-[#E85D2A]" aria-hidden="true" />
-                        Numeri live & Fee 50/50
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('bros')}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4C9B8] bg-[#FAF8F4] px-4 py-3 text-sm font-bold text-[#18181B] transition-colors hover:border-[#18181B]"
+                    >
+                      <Users className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                      Scopri i Bro ({stats.totalBros})
+                    </button>
                   </div>
                 </div>
 
-                {/* Live 50/50 Example Card */}
+                {/* Consumer 50/50 Transparency Card */}
                 <div className="lg:col-span-5">
                   <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-5 shadow-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
-                        Esempio turnover Ortigia
+                        Chiarezza 50/50 su ogni lavoro
                       </span>
                       <span className="font-mono-num rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-bold text-[#FAF8F4]">
-                        Annuncio € 65
+                        Es. € 65
                       </span>
                     </div>
 
@@ -289,7 +307,7 @@ export default function App() {
                           {formatEur(heroExampleSplit.clientTotal)}
                         </p>
                         <p className="font-mono-num text-[11px] font-semibold text-[#C2410C]">
-                          + {formatEur(heroExampleSplit.clientFee)} (50%)
+                          + {formatEur(heroExampleSplit.clientFee)} protezione
                         </p>
                       </div>
                       <div className="rounded-xl border border-[#E6DFD3] bg-white p-3">
@@ -298,7 +316,7 @@ export default function App() {
                           {formatEur(heroExampleSplit.broNetPayout)}
                         </p>
                         <p className="font-mono-num text-[11px] font-semibold text-[#15803D]">
-                          − {formatEur(heroExampleSplit.broFee)} (50%)
+                          − {formatEur(heroExampleSplit.broFee)} servizio
                         </p>
                       </div>
                     </div>
@@ -306,11 +324,15 @@ export default function App() {
                     <div className="mt-3 flex items-center justify-between text-xs text-[#52525B]">
                       <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        {stats.totalBros} Bro attivi · Escrow protetto
+                        WhatsApp sbloccato solo a conferma
                       </span>
-                      <span className="font-mono-num font-bold text-[#18181B]">
-                        BROS: {formatEur(heroExampleSplit.platformRevenue)}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('come_funziona')}
+                        className="cursor-pointer font-bold text-[#E85D2A] hover:underline"
+                      >
+                        Come funziona →
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -329,7 +351,7 @@ export default function App() {
                       : 'border-[#E6DFD3] bg-white text-[#52525B] hover:border-[#D4C9B8] hover:text-[#18181B]'
                   }`}
                 >
-                  Tutti
+                  Tutte le categorie
                 </button>
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.id
@@ -352,99 +374,131 @@ export default function App() {
               </div>
             </section>
 
-            {/* Search + City + Urgency toolbar */}
-            <section className="flex flex-col gap-3 rounded-2xl border border-[#E6DFD3] bg-white p-3.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cerca: Ortigia, IKEA, casa vacanza, Fontane Bianche, siepe..."
-                  aria-label="Cerca annunci"
-                  className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <MapPin
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
+            {/* Search + City + Siracusa Zone + Urgency + Sort */}
+            <section className="flex flex-col gap-3 rounded-2xl border border-[#E6DFD3] bg-white p-3.5">
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
                     aria-hidden="true"
                   />
-                  <select
-                    aria-label="Filtra per città"
-                    value={selectedCity}
-                    onChange={(e) => setSelectedCity(e.target.value)}
-                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-7 text-xs font-bold text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-                  >
-                    {CITIES.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cerca: Ortigia, IKEA, casa vacanza, Fontane Bianche, siepe..."
+                    aria-label="Cerca annunci"
+                    className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
+                  />
                 </div>
 
-                <select
-                  aria-label="Filtra per urgenza"
-                  value={selectedUrgency}
-                  onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
-                  className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-bold text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-                >
-                  <option value="all">Qualsiasi tempistica</option>
-                  <option value="oggi">Urgente oggi</option>
-                  <option value="entro_48h">Entro 48 ore</option>
-                  <option value="weekend">Questo weekend</option>
-                  <option value="flessibile">Flessibile</option>
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <MapPin
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label="Filtra per città"
+                      value={selectedCity}
+                      onChange={(e) => {
+                        setSelectedCity(e.target.value)
+                        setSelectedZone('Tutte le zone')
+                      }}
+                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
+                    >
+                      {CITIES.map((city) => (
+                        <option key={city} value={city}>
+                          {city}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowOnlyOpen((v) => !v)}
-                  className={`cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
-                    showOnlyOpen
-                      ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
-                      : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
-                  }`}
-                >
-                  Solo aperti
-                </button>
+                  {(selectedCity === 'Siracusa' || selectedCity === 'Tutte le città') && (
+                    <select
+                      aria-label="Filtra per zona di Siracusa"
+                      value={selectedZone}
+                      onChange={(e) => setSelectedZone(e.target.value)}
+                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-bold text-[#18181B]"
+                    >
+                      <option value="Tutte le zone">Tutte le zone</option>
+                      {SIRACUSA_ZONES.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() => void loadTasks()}
-                  aria-label="Aggiorna bacheca"
-                  title="Aggiorna bacheca live"
-                  className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] p-2.5 text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]"
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${loadingTasks ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
+                  <select
+                    aria-label="Filtra per urgenza"
+                    value={selectedUrgency}
+                    onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
+                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-2.5 text-xs font-bold text-[#18181B]"
+                  >
+                    <option value="all">Qualsiasi tempistica</option>
+                    <option value="oggi">Urgente oggi</option>
+                    <option value="entro_48h">Entro 48 ore</option>
+                    <option value="weekend">Questo weekend</option>
+                    <option value="flessibile">Flessibile</option>
+                  </select>
+
+                  <div className="relative">
+                    <ArrowUpDown
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label="Ordina annunci"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
+                    >
+                      <option value="newest">Più recenti</option>
+                      <option value="urgent">Più urgenti</option>
+                      <option value="price_desc">Prezzo più alto</option>
+                      <option value="price_asc">Prezzo più basso</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowOnlyOpen((v) => !v)}
+                    className={`cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                      showOnlyOpen
+                        ? 'border-[#15803D] bg-[#ECFDF3] text-[#15803D]'
+                        : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                    }`}
+                  >
+                    Solo aperti
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void loadTasks()}
+                    aria-label="Aggiorna bacheca"
+                    title="Aggiorna bacheca"
+                    className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] p-2.5 text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${loadingTasks ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
               </div>
             </section>
 
-            {/* Live status line */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#52525B]">
-              <p className="flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-                {user ? (
-                  <span>
-                    Connesso come <strong>{user.name}</strong> ({user.city}) · Dati sincronizzati
-                    live su Cloudflare D1.
-                  </span>
-                ) : (
-                  <span>
-                    Bacheca live su <strong>Cloudflare D1</strong>: clicca un annuncio o accedi per
-                    pubblicare e candidarti.
-                  </span>
-                )}
-              </p>
+            {/* Count line */}
+            <div className="flex items-center justify-between px-1 text-xs text-[#52525B]">
+              <span>
+                {selectedZone !== 'Tutte le zone'
+                  ? `Zona selezionata: ${selectedZone}`
+                  : selectedCity !== 'Tutte le città'
+                    ? `Città: ${selectedCity}`
+                    : 'Annunci attivi a Siracusa e provincia'}
+              </span>
               <span className="font-mono-num font-semibold text-[#18181B]">
                 {tasks.length} {tasks.length === 1 ? 'annuncio' : 'annunci'}
               </span>
@@ -454,7 +508,7 @@ export default function App() {
             {loadingTasks && tasks.length === 0 ? (
               <div className="flex items-center justify-center gap-2 rounded-3xl border border-[#E6DFD3] bg-white p-14 text-sm text-[#52525B]">
                 <Loader2 className="h-5 w-5 animate-spin text-[#E85D2A]" />
-                Caricamento bacheca live...
+                Caricamento bacheca...
               </div>
             ) : tasks.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-[#D4C9B8] bg-white p-12 text-center">
@@ -462,13 +516,14 @@ export default function App() {
                   Nessun annuncio trovato con questi filtri
                 </p>
                 <p className="mt-1 text-sm text-[#52525B]">
-                  Rimuovi un filtro o pubblica tu il prossimo lavoro su Siracusa.
+                  Prova a rimuovere un filtro o pubblica tu il prossimo lavoro nella tua zona.
                 </p>
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory('all')
                     setSelectedCity('Tutte le città')
+                    setSelectedZone('Tutte le zone')
                     setSelectedUrgency('all')
                     setSearchQuery('')
                     setShowOnlyOpen(false)
@@ -495,6 +550,31 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'bros' && (
+          <BrosDirectoryView
+            user={user}
+            onOpenPostModal={handleOpenPostModal}
+            onOpenRegisterBro={() =>
+              setAuthModalState({
+                open: true,
+                mode: 'register',
+                initialRole: 'bro',
+                prompt: 'Crea il tuo profilo Bro gratuito per comparire nella directory di Siracusa.',
+              })
+            }
+          />
+        )}
+
+        {activeTab === 'come_funziona' && (
+          <HowItWorksView
+            feeConfig={feeConfig}
+            onOpenPostModal={handleOpenPostModal}
+            onOpenRegister={() =>
+              setAuthModalState({ open: true, mode: 'register', initialRole: 'bro' })
+            }
+          />
+        )}
+
         {activeTab === 'miei_lavori' && (
           <MyJobsView
             tasks={myTasks}
@@ -503,46 +583,73 @@ export default function App() {
             onSelectTask={(id) => handleSelectTask(id)}
             onShareTask={handleShareTask}
             onOpenPostModal={handleOpenPostModal}
-            onOpenAuth={() => setAuthModalState({ open: true, mode: 'register' })}
+            onOpenAuth={() => setAuthModalState({ open: true, mode: 'login' })}
             onGoToBoard={() => setActiveTab('bacheca')}
           />
         )}
 
-        {activeTab === 'modello' && (
-          <BusinessModelView
+        {activeTab === 'profilo' && user && (
+          <ProfileView
+            user={user}
+            onUpdated={(updated) => {
+              setUser(updated)
+              triggerToast('Profilo aggiornato!')
+            }}
+            onLogout={handleLogout}
+          />
+        )}
+
+        {activeTab === 'admin' && user?.isAdmin && (
+          <AdminDashboardView
             feeConfig={feeConfig}
             stats={stats}
-            user={user}
             onSaveGlobalFeeConfig={handleSaveGlobalFeeConfig}
-            onGoToBoard={() => setActiveTab('bacheca')}
+            onDataChanged={(msg) => {
+              triggerToast(msg)
+              void loadBootstrap()
+              void loadTasks()
+            }}
           />
         )}
       </main>
 
+      {/* Production Trust Footer */}
       <footer className="mt-12 border-t border-[#E6DFD3] bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-[#52525B] sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#52525B] sm:flex-row sm:px-6">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <span className="font-display text-sm font-extrabold text-[#18181B]">BROS</span>
             <span>·</span>
-            <span>Siracusa Pilot · Cloudflare Workers + D1 · Mediazione 50/50</span>
+            <span>Siracusa & Ortigia · Lavoretti a prezzo fisso & mediazione 50/50</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
-              onClick={() => setActiveTab('modello')}
-              className="cursor-pointer font-semibold text-[#18181B] hover:text-[#E85D2A]"
+              onClick={() => setLegalDoc('terms')}
+              className="cursor-pointer font-semibold hover:text-[#18181B]"
             >
-              Cruscotto & Fee 50/50
+              Termini di Servizio
             </button>
-            {!user && (
-              <button
-                type="button"
-                onClick={() => setAuthModalState({ open: true, mode: 'login' })}
-                className="cursor-pointer font-semibold text-[#52525B] hover:text-[#18181B]"
-              >
-                Accedi
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="cursor-pointer font-semibold hover:text-[#18181B]"
+            >
+              Privacy (GDPR)
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc('safety')}
+              className="cursor-pointer font-semibold hover:text-[#18181B]"
+            >
+              Sicurezza & DM 37/08
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('come_funziona')}
+              className="cursor-pointer font-semibold text-[#E85D2A] hover:underline"
+            >
+              Come funziona
+            </button>
           </div>
         </div>
       </footer>
@@ -555,10 +662,16 @@ export default function App() {
           feeConfig={feeConfig}
           onClose={() => handleSelectTask(null)}
           onRequireAuth={(msg) =>
-            setAuthModalState({ open: true, mode: 'register', prompt: msg })
+            setAuthModalState({ open: true, mode: 'register', initialRole: 'bro', prompt: msg })
           }
           onTaskMutated={(msg) => {
             triggerToast(msg)
+            void loadTasks()
+            void loadBootstrap()
+          }}
+          onTaskDeleted={() => {
+            handleSelectTask(null)
+            triggerToast('Annuncio chiuso e rimosso dalla bacheca.')
             void loadTasks()
             void loadBootstrap()
           }}
@@ -581,6 +694,7 @@ export default function App() {
       {authModalState.open && (
         <AuthModal
           initialMode={authModalState.mode}
+          initialRole={authModalState.initialRole}
           promptMessage={authModalState.prompt}
           onClose={() => setAuthModalState({ open: false, mode: 'register' })}
           onAuthenticated={(authedUser, msg) => {
@@ -596,6 +710,9 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Legal Modal */}
+      {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />}
 
       {/* Toast Notification */}
       {toast && (
