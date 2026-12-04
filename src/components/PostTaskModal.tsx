@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { KeyRound, Sparkles, Wrench, X } from 'lucide-react'
-import { CATEGORIES, CATEGORY_MAP, CITIES } from '../data/seedData'
+import { KeyRound, Loader2, Wrench, X } from 'lucide-react'
+import { CATEGORIES, CATEGORY_MAP, CITIES, SIRACUSA_ZONES } from '../data/catalog'
 import type { FeeConfig, TaskCategory, UrgencyLevel } from '../types'
 import { CategoryIcon } from './CategoryIcon'
 import { SplitFeeTicket } from './SplitFeeTicket'
@@ -17,30 +17,37 @@ export interface NewTaskPayload {
   preferredSlot: string
   toolsProvided: boolean
   isRecurringHost: boolean
-  autoDemoApplicant: boolean
 }
 
 interface PostTaskModalProps {
   feeConfig: FeeConfig
+  defaultCity?: string
+  defaultZone?: string
   onClose: () => void
-  onCreateTask: (payload: NewTaskPayload) => void
+  onCreateTask: (payload: NewTaskPayload) => Promise<void>
 }
 
 const POST_CITIES = CITIES.filter((c) => c !== 'Tutte le città')
 
-export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModalProps) {
-  const [category, setCategory] = useState<TaskCategory>('montaggio')
+export function PostTaskModal({
+  feeConfig,
+  defaultCity = 'Siracusa',
+  defaultZone = 'Ortigia',
+  onClose,
+  onCreateTask,
+}: PostTaskModalProps) {
+  const [category, setCategory] = useState<TaskCategory>('casa_vacanza')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [city, setCity] = useState('Milano')
-  const [neighborhood, setNeighborhood] = useState('Porta Romana')
-  const [fixedPrice, setFixedPrice] = useState(CATEGORY_MAP.montaggio.defaultPrice)
+  const [city, setCity] = useState(POST_CITIES.includes(defaultCity) ? defaultCity : 'Siracusa')
+  const [neighborhood, setNeighborhood] = useState(defaultZone || 'Ortigia')
+  const [fixedPrice, setFixedPrice] = useState(CATEGORY_MAP.casa_vacanza.defaultPrice)
   const [estimatedHours, setEstimatedHours] = useState(2)
   const [urgency, setUrgency] = useState<UrgencyLevel>('entro_48h')
-  const [preferredSlot, setPreferredSlot] = useState('Domani · 15:00 – 17:30')
-  const [toolsProvided, setToolsProvided] = useState(false)
-  const [isRecurringHost, setIsRecurringHost] = useState(false)
-  const [autoDemoApplicant, setAutoDemoApplicant] = useState(true)
+  const [preferredSlot, setPreferredSlot] = useState('Domani · 11:00 – 13:30')
+  const [toolsProvided, setToolsProvided] = useState(true)
+  const [isRecurringHost, setIsRecurringHost] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const activeCategoryMeta = CATEGORY_MAP[category]
@@ -51,38 +58,46 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
     if (next === 'casa_vacanza') {
       setIsRecurringHost(true)
       setToolsProvided(true)
+    } else {
+      setIsRecurringHost(false)
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (title.trim().length < 6) {
       setError('Inserisci un titolo chiaro (almeno 6 caratteri).')
       return
     }
     if (description.trim().length < 15) {
-      setError('Aggiungi una breve descrizione del lavoro così i Bro sanno cosa aspettarsi.')
+      setError('Aggiungi una breve descrizione così i Bro sanno esattamente cosa fare.')
       return
     }
-    if (fixedPrice < 15 || fixedPrice > 1500) {
-      setError('Il prezzo fisso deve essere compreso tra € 15 e € 1.500.')
+    if (fixedPrice < 15 || fixedPrice > 5000) {
+      setError('Il prezzo fisso deve essere compreso tra € 15 e € 5.000.')
       return
     }
 
-    onCreateTask({
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      city,
-      neighborhood: neighborhood.trim() || 'Centro',
-      fixedPrice,
-      estimatedHours,
-      urgency,
-      preferredSlot: preferredSlot.trim() || 'Da concordare',
-      toolsProvided,
-      isRecurringHost,
-      autoDemoApplicant,
-    })
+    setSubmitting(true)
+    setError('')
+    try {
+      await onCreateTask({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        city,
+        neighborhood: neighborhood.trim() || 'Centro',
+        fixedPrice,
+        estimatedHours,
+        urgency,
+        preferredSlot: preferredSlot.trim() || 'Da concordare',
+        toolsProvided,
+        isRecurringHost,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore durante la pubblicazione.')
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -97,11 +112,10 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
         className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-[#E6DFD3] bg-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6DFD3] bg-[#FAF8F4] px-5 py-4 sm:px-6">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
-              Nuovo annuncio a prezzo fisso
+              Pubblica su BROS · Bacheca reale
             </p>
             <h2 id="post-task-title" className="font-display text-xl font-bold text-[#18181B]">
               Di che mano hai bisogno?
@@ -117,9 +131,7 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
           </button>
         </div>
 
-        {/* Form body */}
         <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-          {/* Category selector */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-[#52525B] mb-2">
               1. Categoria del servizio
@@ -151,7 +163,6 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             </div>
           </div>
 
-          {/* Title & Description */}
           <div className="space-y-3">
             <div>
               <label htmlFor="task-title" className="block text-xs font-bold text-[#18181B] mb-1">
@@ -167,12 +178,12 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
                 }}
                 placeholder={`Es. ${
                   category === 'casa_vacanza'
-                    ? 'Pulizia bilocale Airbnb + cambio lenzuola'
+                    ? 'Pulizia bilocale Airbnb Ortigia + cambio biancheria'
                     : category === 'idraulica'
-                      ? 'Sostituzione sifone lavandino bagno'
+                      ? 'Sostituzione miscelatore lavello cucina'
                       : category === 'giardinaggio'
-                        ? 'Taglio prato 60mq e rifinitura bordi'
-                        : 'Montaggio libreria BILLY + fissaggio a muro'
+                        ? 'Taglio siepe e pulizia giardino Fontane Bianche'
+                        : 'Montaggio armadio IKEA + fissaggio a muro'
                 }`}
                 className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#E85D2A] focus:outline-none focus:ring-2 focus:ring-[#E85D2A]/20"
               />
@@ -190,13 +201,12 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
                   setDescription(e.target.value)
                   setError('')
                 }}
-                placeholder="Specifica piano, misure, se hai già i materiali o se serve portare attrezzi specifici..."
+                placeholder="Specifica piano, misure, parcheggio, se hai già i materiali o se il Bro deve portare attrezzi..."
                 className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#E85D2A] focus:outline-none focus:ring-2 focus:ring-[#E85D2A]/20"
               />
             </div>
           </div>
 
-          {/* Location & timing */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="task-city" className="block text-xs font-bold text-[#18181B] mb-1">
@@ -218,16 +228,31 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
 
             <div>
               <label htmlFor="task-hood" className="block text-xs font-bold text-[#18181B] mb-1">
-                Quartiere / Zona
+                Zona / Quartiere
               </label>
-              <input
-                id="task-hood"
-                type="text"
-                value={neighborhood}
-                onChange={(e) => setNeighborhood(e.target.value)}
-                placeholder="Es. Navigli, Trastevere, Centro..."
-                className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
-              />
+              {city === 'Siracusa' ? (
+                <select
+                  id="task-hood"
+                  value={neighborhood}
+                  onChange={(e) => setNeighborhood(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                >
+                  {SIRACUSA_ZONES.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="task-hood"
+                  type="text"
+                  value={neighborhood}
+                  onChange={(e) => setNeighborhood(e.target.value)}
+                  placeholder="Quartiere o zona"
+                  className="w-full rounded-xl border border-[#D4C9B8] bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#E85D2A] focus:outline-none"
+                />
+              )}
             </div>
 
             <div>
@@ -261,7 +286,6 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             </div>
           </div>
 
-          {/* Toggles */}
           <div className="flex flex-wrap gap-2.5">
             <button
               type="button"
@@ -290,7 +314,6 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             </button>
           </div>
 
-          {/* Fixed Price + Live 50/50 Split Preview */}
           <div className="space-y-3 rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -298,7 +321,7 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
                   3. Decidi il prezzo fisso del lavoro (€)
                 </label>
                 <p className="text-[11px] text-[#52525B]">
-                  Fascia tipica per {activeCategoryMeta.label}: €{' '}
+                  Fascia tipica a Siracusa per {activeCategoryMeta.label}: €{' '}
                   {activeCategoryMeta.suggestedRange[0]} – € {activeCategoryMeta.suggestedRange[1]}
                 </p>
               </div>
@@ -325,7 +348,7 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
                   id="task-price"
                   type="number"
                   min={15}
-                  max={1500}
+                  max={5000}
                   step={5}
                   value={fixedPrice}
                   onChange={(e) => setFixedPrice(Math.max(0, Number(e.target.value)))}
@@ -333,7 +356,7 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
                 />
               </div>
 
-              {[35, 55, 75, 100, 140].map((preset) => (
+              {[40, 65, 85, 110, 150].map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -357,23 +380,6 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             />
           </div>
 
-          {/* Demo helper toggle */}
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] px-3.5 py-2.5 text-xs text-[#52525B]">
-            <input
-              type="checkbox"
-              checked={autoDemoApplicant}
-              onChange={(e) => setAutoDemoApplicant(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#E85D2A]"
-            />
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
-              <span>
-                <strong>Modalità presentazione:</strong> genera subito 1 candidatura di un Bro
-                verificato così puoi testare subito scelta & Escrow
-              </span>
-            </span>
-          </label>
-
           {error && (
             <p
               role="alert"
@@ -383,7 +389,6 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             </p>
           )}
 
-          {/* Footer CTA */}
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
@@ -394,9 +399,11 @@ export function PostTaskModal({ feeConfig, onClose, onCreateTask }: PostTaskModa
             </button>
             <button
               type="submit"
-              className="cursor-pointer rounded-xl bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B]"
+              disabled={submitting}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#E85D2A] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#CF4B1B] disabled:opacity-60"
             >
-              Pubblica annuncio in bacheca
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              Pubblica annuncio ora
             </button>
           </div>
         </form>

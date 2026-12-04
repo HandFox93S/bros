@@ -3,64 +3,87 @@ import {
   ArrowRight,
   CheckCircle2,
   Coins,
+  Database,
+  Loader2,
+  Save,
   Scale,
   ShieldCheck,
   TrendingUp,
   Users,
 } from 'lucide-react'
-import type { FeeConfig, FeeMode } from '../types'
+import type { AuthUser, FeeConfig, FeeMode, PlatformStats } from '../types'
 import { calculateSplitFee, DEFAULT_FEE_CONFIG, formatEur, formatEurCompact } from '../utils/fees'
 import { SplitFeeTicket } from './SplitFeeTicket'
 
 interface BusinessModelViewProps {
   feeConfig: FeeConfig
-  onUpdateFeeConfig: (config: FeeConfig) => void
+  stats: PlatformStats
+  user: AuthUser | null
+  onSaveGlobalFeeConfig: (config: FeeConfig) => Promise<void>
   onGoToBoard: () => void
 }
 
 const SAMPLE_TIERS = [
   { label: 'Micro-aiuto (es. spostare divano)', price: 30 },
-  { label: 'Turnover casa vacanza (bilocale)', price: 65 },
-  { label: 'Montaggio armadio IKEA / Idraulica', price: 90 },
-  { label: 'Giardinaggio / Imbiancatura stanza', price: 150 },
+  { label: 'Turnover casa vacanza Ortigia (bilocale)', price: 65 },
+  { label: 'Montaggio armadio IKEA / Piccola idraulica', price: 90 },
+  { label: 'Giardinaggio villetta mare / Imbiancatura', price: 150 },
 ]
 
 export function BusinessModelView({
   feeConfig,
-  onUpdateFeeConfig,
+  stats,
+  user,
+  onSaveGlobalFeeConfig,
   onGoToBoard,
 }: BusinessModelViewProps) {
-  const [samplePrice, setSamplePrice] = useState(80)
-  const [monthlyJobs, setMonthlyJobs] = useState(600)
-  const [avgTicket, setAvgTicket] = useState(75)
+  const [draftConfig, setDraftConfig] = useState<FeeConfig>(feeConfig)
+  const [saving, setSaving] = useState(false)
+  const [samplePrice, setSamplePrice] = useState(65)
+  const [monthlyJobs, setMonthlyJobs] = useState(450)
+  const [avgTicket, setAvgTicket] = useState(65)
 
-  const sampleSplit = calculateSplitFee(samplePrice, feeConfig)
-  const avgSplit = calculateSplitFee(avgTicket, feeConfig)
+  const sampleSplit = calculateSplitFee(samplePrice, draftConfig)
+  const avgSplit = calculateSplitFee(avgTicket, draftConfig)
   const monthlyGmv = monthlyJobs * avgTicket
   const monthlyRevenue = monthlyJobs * avgSplit.platformRevenue
   const annualRevenue = monthlyRevenue * 12
 
+  const hasChanges =
+    draftConfig.mode !== feeConfig.mode ||
+    draftConfig.totalPercent !== feeConfig.totalPercent ||
+    draftConfig.fixedTotalEur !== feeConfig.fixedTotalEur
+
   const setMode = (mode: FeeMode) => {
-    onUpdateFeeConfig({ ...feeConfig, mode })
+    setDraftConfig((prev) => ({ ...prev, mode }))
+  }
+
+  const handlePersist = async () => {
+    setSaving(true)
+    try {
+      await onSaveGlobalFeeConfig(draftConfig)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <div className="space-y-8">
-      {/* Pitch banner for the co-founder */}
+      {/* Live D1 Platform Telemetry Banner */}
       <section className="rounded-3xl border border-[#E6DFD3] bg-[#18181B] p-6 text-[#FAF8F4] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E85D2A] px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-              Vista Strategica & Unit Economics
+              <Database className="h-3.5 w-3.5" aria-hidden="true" />
+              Dati Reali Cloudflare D1 · Lancio Siracusa
             </span>
             <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-4xl">
-              Modello di mediazione 50/50: nessuno paga tutto da solo.
+              Trasparenza 50/50 & Cruscotto Live BROS
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-[#D4D4D8] sm:text-base">
-              Ispirato alla trasparenza di Airbnb, BROS divide la commissione in parti uguali tra
-              chi pubblica l’annuncio a prezzo fisso e il Bro che svolge il lavoro. Le modifiche
-              che imposti qui sotto aggiornano in tempo reale tutta la bacheca.
+              I numeri qui sotto arrivano in tempo reale dal database Cloudflare D1 della
+              piattaforma. Più sotto trovi il simulatore per testare tariffe e proiezioni su
+              Siracusa.
             </p>
           </div>
           <button
@@ -72,6 +95,40 @@ export function BusinessModelView({
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        {/* Real DB KPIs */}
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <p className="text-[11px] font-medium text-[#A1A1AA]">Utenti registrati</p>
+            <p className="mt-1 font-mono-num text-xl font-extrabold text-white">
+              {stats.totalUsers}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <p className="text-[11px] font-medium text-[#A1A1AA]">Bro disponibili</p>
+            <p className="mt-1 font-mono-num text-xl font-extrabold text-[#4ADE80]">
+              {stats.totalBros}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <p className="text-[11px] font-medium text-[#A1A1AA]">Annunci aperti</p>
+            <p className="mt-1 font-mono-num text-xl font-extrabold text-white">
+              {stats.openTasks} / {stats.totalTasks}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <p className="text-[11px] font-medium text-[#A1A1AA]">GMV in Escrow/Chiuso</p>
+            <p className="mt-1 font-mono-num text-xl font-extrabold text-white">
+              {formatEurCompact(stats.gmvEur)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#E85D2A]/40 bg-[#E85D2A]/15 p-3.5 col-span-2 sm:col-span-1">
+            <p className="text-[11px] font-medium text-[#FDBA74]">Fee BROS maturate</p>
+            <p className="mt-1 font-mono-num text-xl font-extrabold text-[#FDE68A]">
+              {formatEur(stats.revenueEur)}
+            </p>
+          </div>
+        </div>
       </section>
 
       {/* Live Fee Configurator + Live Preview Ticket */}
@@ -80,7 +137,7 @@ export function BusinessModelView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-xl font-bold text-[#18181B]">
-                Configura la struttura commissionale (live)
+                Simula & configura la fee 50/50
               </h2>
               <p className="text-xs text-[#52525B]">
                 Scegli tra modello ibrido (consigliato), percentuale pura o fee fissa pura.
@@ -88,14 +145,13 @@ export function BusinessModelView({
             </div>
             <button
               type="button"
-              onClick={() => onUpdateFeeConfig(DEFAULT_FEE_CONFIG)}
+              onClick={() => setDraftConfig(DEFAULT_FEE_CONFIG)}
               className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#52525B] hover:text-[#18181B]"
             >
-              Ripristina default (12% · min € 4)
+              Default (12% · min € 4)
             </button>
           </div>
 
-          {/* Mode tabs */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {[
               {
@@ -119,7 +175,7 @@ export function BusinessModelView({
                 type="button"
                 onClick={() => setMode(opt.id)}
                 className={`cursor-pointer rounded-2xl border p-3.5 text-left transition-all ${
-                  feeConfig.mode === opt.id
+                  draftConfig.mode === opt.id
                     ? 'border-[#E85D2A] bg-[#FFF1EB] shadow-xs'
                     : 'border-[#E6DFD3] bg-[#FAF8F4] hover:border-[#D4C9B8]'
                 }`}
@@ -130,17 +186,16 @@ export function BusinessModelView({
             ))}
           </div>
 
-          {/* Sliders */}
           <div className="space-y-4 pt-1">
-            {feeConfig.mode !== 'fixed' && (
+            {draftConfig.mode !== 'fixed' && (
               <div>
                 <div className="flex items-center justify-between text-sm">
                   <label htmlFor="total-percent" className="font-semibold text-[#18181B]">
                     Commissione totale piattaforma
                   </label>
                   <span className="font-mono-num font-bold text-[#E85D2A]">
-                    {feeConfig.totalPercent}% ({feeConfig.totalPercent / 2}% Cliente +{' '}
-                    {feeConfig.totalPercent / 2}% Bro)
+                    {draftConfig.totalPercent}% ({draftConfig.totalPercent / 2}% Cliente +{' '}
+                    {draftConfig.totalPercent / 2}% Bro)
                   </span>
                 </div>
                 <input
@@ -149,31 +204,27 @@ export function BusinessModelView({
                   min={4}
                   max={20}
                   step={1}
-                  value={feeConfig.totalPercent}
+                  value={draftConfig.totalPercent}
                   onChange={(e) =>
-                    onUpdateFeeConfig({ ...feeConfig, totalPercent: Number(e.target.value) })
+                    setDraftConfig((prev) => ({ ...prev, totalPercent: Number(e.target.value) }))
                   }
                   className="mt-2 w-full accent-[#E85D2A] cursor-pointer"
                 />
-                <div className="flex justify-between font-mono-num text-[11px] text-[#71717A]">
-                  <span>4% (2+2%)</span>
-                  <span>12% (6+6%)</span>
-                  <span>20% (10+10%)</span>
-                </div>
               </div>
             )}
 
-            {feeConfig.mode !== 'percentage' && (
+            {draftConfig.mode !== 'percentage' && (
               <div>
                 <div className="flex items-center justify-between text-sm">
                   <label htmlFor="fixed-eur" className="font-semibold text-[#18181B]">
-                    {feeConfig.mode === 'fixed'
+                    {draftConfig.mode === 'fixed'
                       ? 'Fee fissa totale per transazione'
                       : 'Fee minima totale garantita'}
                   </label>
                   <span className="font-mono-num font-bold text-[#18181B]">
-                    {formatEur(feeConfig.fixedTotalEur)} ({formatEur(feeConfig.fixedTotalEur / 2)} +{' '}
-                    {formatEur(feeConfig.fixedTotalEur / 2)})
+                    {formatEur(draftConfig.fixedTotalEur)} (
+                    {formatEur(draftConfig.fixedTotalEur / 2)} +{' '}
+                    {formatEur(draftConfig.fixedTotalEur / 2)})
                   </span>
                 </div>
                 <input
@@ -182,21 +233,15 @@ export function BusinessModelView({
                   min={2}
                   max={16}
                   step={1}
-                  value={feeConfig.fixedTotalEur}
+                  value={draftConfig.fixedTotalEur}
                   onChange={(e) =>
-                    onUpdateFeeConfig({ ...feeConfig, fixedTotalEur: Number(e.target.value) })
+                    setDraftConfig((prev) => ({ ...prev, fixedTotalEur: Number(e.target.value) }))
                   }
                   className="mt-2 w-full accent-[#18181B] cursor-pointer"
                 />
-                <div className="flex justify-between font-mono-num text-[11px] text-[#71717A]">
-                  <span>€ 2 (€1+€1)</span>
-                  <span>€ 4 (€2+€2)</span>
-                  <span>€ 16 (€8+€8)</span>
-                </div>
               </div>
             )}
 
-            {/* Test job price */}
             <div className="border-t border-[#F0EAE0] pt-4">
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="sample-price" className="font-semibold text-[#18181B]">
@@ -217,43 +262,53 @@ export function BusinessModelView({
                 className="mt-2 w-full accent-[#15803D] cursor-pointer"
               />
             </div>
+
+            {user?.isAdmin && hasChanges && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handlePersist}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-bold text-white hover:bg-[#27272A] disabled:opacity-60"
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                )}
+                Salva questa fee come tariffa globale su Cloudflare D1
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Live Ticket + Psychological comparison */}
         <div className="lg:col-span-5 space-y-4">
-          <SplitFeeTicket basePrice={samplePrice} feeConfig={feeConfig} />
+          <SplitFeeTicket basePrice={samplePrice} feeConfig={draftConfig} />
 
-          {/* Comparison card: 50/50 vs 100% on one side */}
           <div className="rounded-2xl border border-[#E6DFD3] bg-white p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#52525B]">
-              Perché vince il 50/50 rispetto a chi carica tutto su un lato?
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#52525B]">
+              <Scale className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+              BROS 50/50 vs modello 100% su un lato
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
               <div className="rounded-xl border border-[#BBF7D0] bg-[#ECFDF3]/70 p-3">
                 <p className="font-bold text-[#14532D]">Modello BROS (50/50)</p>
                 <p className="mt-1 text-[#166534]">
-                  Cliente: <strong className="font-mono-num">+{formatEur(sampleSplit.clientFee)}</strong>
+                  Cliente:{' '}
+                  <strong className="font-mono-num">+{formatEur(sampleSplit.clientFee)}</strong>
                 </p>
                 <p className="text-[#166534]">
                   Bro: <strong className="font-mono-num">−{formatEur(sampleSplit.broFee)}</strong>
                 </p>
-                <p className="mt-1.5 text-[11px] font-medium text-[#15803D]">
-                  Percepito equo → alta conversione e meno disintermediazione.
-                </p>
               </div>
               <div className="rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] p-3">
-                <p className="font-bold text-[#52525B]">Modello 100% su un lato</p>
+                <p className="font-bold text-[#52525B]">100% su un solo lato</p>
                 <p className="mt-1 text-[#52525B]">
                   Un lato paga:{' '}
                   <strong className="font-mono-num text-[#B91C1C]">
                     {formatEur(sampleSplit.platformRevenue)}
                   </strong>
                 </p>
-                <p className="text-[#52525B]">L’altro lato: € 0,00</p>
-                <p className="mt-1.5 text-[11px] text-[#71717A]">
-                  Frizione doppia: spinge gli utenti a scambiarsi il numero fuori app.
-                </p>
+                <p className="text-[#52525B]">L’altro: € 0,00</p>
               </div>
             </div>
           </div>
@@ -265,15 +320,15 @@ export function BusinessModelView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-xl font-bold text-[#18181B]">
-              Proiezione ricavi BROS (simulatore di scala)
+              Proiezione ricavi Siracusa & scala regionale
             </h2>
             <p className="text-xs text-[#52525B]">
-              Stima il potenziale mensile e annuale con la configurazione fee attiva.
+              Default impostato sul Mid Case di Siracusa (450 lavori chiusi/mese · € 65 medi).
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-3 py-1 font-mono-num text-xs font-bold text-[#15803D]">
             <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-            Take rate effettivo: {((avgSplit.platformRevenue / avgTicket) * 100).toFixed(1)}%
+            Take rate: {((avgSplit.platformRevenue / avgTicket) * 100).toFixed(1)}%
           </span>
         </div>
 
@@ -282,33 +337,28 @@ export function BusinessModelView({
             <div>
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="monthly-jobs" className="font-semibold text-[#18181B]">
-                  Lavori completati al mese
+                  Lavori chiusi al mese
                 </label>
                 <span className="font-mono-num font-bold text-[#18181B]">
-                  {monthlyJobs.toLocaleString('it-IT')} lavori/mese
+                  {monthlyJobs.toLocaleString('it-IT')} / mese
                 </span>
               </div>
               <input
                 id="monthly-jobs"
                 type="range"
                 min={50}
-                max={5000}
+                max={3000}
                 step={50}
                 value={monthlyJobs}
                 onChange={(e) => setMonthlyJobs(Number(e.target.value))}
                 className="mt-2 w-full accent-[#E85D2A] cursor-pointer"
               />
-              <div className="flex justify-between font-mono-num text-[11px] text-[#71717A]">
-                <span>50 (Lancio città)</span>
-                <span>1.000 (Crescita)</span>
-                <span>5.000 (Multi-città)</span>
-              </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="avg-ticket" className="font-semibold text-[#18181B]">
-                  Prezzo medio annuncio
+                  Ticket medio annuncio
                 </label>
                 <span className="font-mono-num font-bold text-[#18181B]">
                   {formatEurCompact(avgTicket)}
@@ -327,30 +377,28 @@ export function BusinessModelView({
             </div>
 
             <div className="rounded-2xl bg-[#FAF8F4] p-4 border border-[#E6DFD3] space-y-2 text-xs text-[#52525B]">
-              <p className="font-bold text-[#18181B]">Leve di retention incluse nel concept:</p>
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
-                Nicchia ad alta frequenza: pulizie turnover per host di case vacanza (2–4x/settimana).
+                Infrastruttura Cloudflare Workers + D1: € 0 – € 5/mese anche a 1.000 annunci/mese.
               </p>
               <p className="flex items-center gap-2">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
-                Escrow + garanzia danni: motivo concreto per pagare sempre in piattaforma.
+                Contatti WhatsApp sbloccati solo dopo conferma Escrow per frenare disintermediazione.
               </p>
             </div>
           </div>
 
-          {/* KPI Output cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-7">
             <div className="flex flex-col justify-between rounded-2xl border border-[#E6DFD3] bg-[#FAF8F4] p-4">
               <div className="flex items-center justify-between text-xs font-semibold text-[#52525B]">
-                <span>Volume transato (GMV)</span>
+                <span>GMV mensile</span>
                 <Users className="h-4 w-4 text-[#71717A]" aria-hidden="true" />
               </div>
               <div className="mt-4">
                 <p className="font-mono-num text-2xl font-extrabold text-[#18181B]">
                   {formatEurCompact(monthlyGmv)}
                 </p>
-                <p className="text-[11px] text-[#52525B]">al mese tra Clienti e Bros</p>
+                <p className="text-[11px] text-[#52525B]">transato locale/mese</p>
               </div>
             </div>
 
@@ -364,8 +412,7 @@ export function BusinessModelView({
                   {formatEurCompact(monthlyRevenue)}
                 </p>
                 <p className="font-mono-num text-[11px] text-[#9A3412]">
-                  {formatEur(avgSplit.platformRevenue)} / lavoro ({formatEur(avgSplit.clientFee)} +{' '}
-                  {formatEur(avgSplit.broFee)})
+                  {formatEur(avgSplit.platformRevenue)} / lavoro
                 </p>
               </div>
             </div>
@@ -379,31 +426,28 @@ export function BusinessModelView({
                 <p className="font-mono-num text-2xl font-extrabold text-[#FDE68A]">
                   {formatEurCompact(annualRevenue)}
                 </p>
-                <p className="text-[11px] text-[#A1A1AA]">
-                  Run-rate annuo da sole commissioni 50/50
-                </p>
+                <p className="text-[11px] text-[#A1A1AA]">run-rate lordo 50/50</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Unit Economics Table */}
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[#E6DFD3] text-[#52525B]">
-                <th className="py-2.5 pr-4 font-bold">Scenario tipico</th>
+                <th className="py-2.5 pr-4 font-bold">Scenario Siracusa</th>
                 <th className="py-2.5 px-3 font-bold">Prezzo fisso</th>
-                <th className="py-2.5 px-3 font-bold">Fee Cliente (50%)</th>
+                <th className="py-2.5 px-3 font-bold">Fee Cliente</th>
                 <th className="py-2.5 px-3 font-bold">Totale Cliente</th>
-                <th className="py-2.5 px-3 font-bold">Fee Bro (50%)</th>
+                <th className="py-2.5 px-3 font-bold">Fee Bro</th>
                 <th className="py-2.5 px-3 font-bold">Netto Bro</th>
                 <th className="py-2.5 pl-3 text-right font-bold text-[#18181B]">Ricavo BROS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0EAE0]">
               {SAMPLE_TIERS.map((tier) => {
-                const s = calculateSplitFee(tier.price, feeConfig)
+                const s = calculateSplitFee(tier.price, draftConfig)
                 return (
                   <tr key={tier.label} className="hover:bg-[#FAF8F4]">
                     <td className="py-3 pr-4 font-semibold text-[#18181B]">{tier.label}</td>

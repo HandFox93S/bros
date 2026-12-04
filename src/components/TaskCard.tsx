@@ -5,38 +5,39 @@ import {
   Clock,
   KeyRound,
   MapPin,
+  Share2,
   ShieldCheck,
   Users,
   Wrench,
 } from 'lucide-react'
-import { CATEGORY_MAP, DEMO_BRO, DEMO_CLIENT, URGENCY_LABELS } from '../data/seedData'
-import type { FeeConfig, TaskItem, UserRole } from '../types'
+import { CATEGORY_MAP, URGENCY_LABELS } from '../data/catalog'
+import type { AuthUser, FeeConfig, TaskSummary } from '../types'
 import { calculateSplitFee, formatEur, formatEurCompact } from '../utils/fees'
 import { CategoryIcon, getCategoryAccent } from './CategoryIcon'
 
 interface TaskCardProps {
-  task: TaskItem
-  role: UserRole
+  task: TaskSummary
+  user: AuthUser | null
   feeConfig: FeeConfig
-  onSelect: (task: TaskItem) => void
+  onSelect: (taskId: string) => void
+  onShare: (task: TaskSummary) => void
 }
 
-export function TaskCard({ task, role, feeConfig, onSelect }: TaskCardProps) {
+export function TaskCard({ task, user, feeConfig, onSelect, onShare }: TaskCardProps) {
   const category = CATEGORY_MAP[task.category]
   const urgency = URGENCY_LABELS[task.urgency]
   const split = calculateSplitFee(task.fixedPrice, feeConfig)
-  const isMine = role === 'client' && task.clientId === DEMO_CLIENT.id
-  const alreadyApplied =
-    role === 'bro' && task.applications.some((a) => a.bro.id === DEMO_BRO.id)
-  const assignedToMe = role === 'bro' && task.assignedBroId === DEMO_BRO.id
+  const isMine = Boolean(user && task.clientId === user.id)
+  const assignedToMe = Boolean(user && task.assignedBroId === user.id)
+  const isBroView = user?.role === 'bro'
 
   return (
     <article
-      onClick={() => onSelect(task)}
+      onClick={() => onSelect(task.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          onSelect(task)
+          onSelect(task.id)
         }
       }}
       tabIndex={0}
@@ -83,7 +84,21 @@ export function TaskCard({ task, role, feeConfig, onSelect }: TaskCardProps) {
             )}
           </div>
 
-          <span className="text-[11px] font-medium text-[#71717A]">{task.createdAt}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium text-[#71717A]">{task.createdAt}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onShare(task)
+              }}
+              title="Condividi link annuncio su WhatsApp o Facebook"
+              aria-label={`Condividi annuncio ${task.title}`}
+              className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] p-1.5 text-[#52525B] transition-colors hover:border-[#E85D2A] hover:text-[#E85D2A]"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Title & description */}
@@ -120,7 +135,6 @@ export function TaskCard({ task, role, feeConfig, onSelect }: TaskCardProps) {
       {/* Bottom fixed price + 50/50 split strip */}
       <div className="mt-4 pt-3.5 border-t border-[#F0EAE0]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          {/* Publisher + applications */}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3EFE7] text-[11px] font-bold text-[#18181B]">
@@ -135,17 +149,16 @@ export function TaskCard({ task, role, feeConfig, onSelect }: TaskCardProps) {
                 </p>
                 <p className="flex items-center gap-1 text-[11px] text-[#52525B]">
                   <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {task.applications.length === 0
+                  {task.applicationsCount === 0
                     ? 'Nessuna candidatura ancora'
-                    : task.applications.length === 1
+                    : task.applicationsCount === 1
                       ? '1 Bro candidato'
-                      : `${task.applications.length} Bro candidati`}
+                      : `${task.applicationsCount} Bro candidati`}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Fixed price & role-tailored 50/50 preview */}
           <div className="flex items-baseline justify-between gap-2 rounded-xl bg-[#FAF8F4] px-3 py-2 sm:block sm:shrink-0 sm:bg-transparent sm:p-0 sm:text-right">
             <div className="flex items-baseline gap-1.5 sm:justify-end">
               <span className="text-[11px] font-medium text-[#71717A]">Prezzo fisso</span>
@@ -153,40 +166,39 @@ export function TaskCard({ task, role, feeConfig, onSelect }: TaskCardProps) {
                 {formatEurCompact(task.fixedPrice)}
               </span>
             </div>
-            {role === 'bro' ? (
+            {isBroView ? (
               <p className="font-mono-num text-[11px] font-semibold text-[#15803D]">
                 Incassi {formatEur(split.broNetPayout)} netti (−{formatEur(split.broFee)})
               </p>
             ) : (
               <p className="font-mono-num text-[11px] font-medium text-[#52525B]">
-                Tot. {formatEur(split.clientTotal)} incl. fee 50%
+                Tot. {formatEur(split.clientTotal)} · Bro {formatEur(split.broNetPayout)}
               </p>
             )}
           </div>
         </div>
 
-        {/* Contextual indicator banner */}
-        {(isMine || assignedToMe || alreadyApplied) && (
+        {(isMine || assignedToMe || task.viewerHasApplied) && (
           <div className="mt-3 flex items-center justify-between rounded-xl bg-[#FAF8F4] px-3 py-2 text-xs">
             {isMine && task.status === 'open' && (
               <span className="font-semibold text-[#C2410C]">
                 Tuo annuncio ·{' '}
-                {task.applications.length > 0
-                  ? `${task.applications.length} candidature da valutare`
-                  : 'In attesa di Bro'}
+                {task.applicationsCount > 0
+                  ? `${task.applicationsCount} candidature da valutare`
+                  : 'Condividi su WhatsApp/FB per ricevere Bro'}
               </span>
             )}
             {isMine && task.status !== 'open' && (
               <span className="font-semibold text-[#15803D]">
-                Tuo annuncio · Apri chat e gestione Escrow
+                Tuo annuncio · Chat & Escrow {task.escrowRef ?? ''}
               </span>
             )}
             {assignedToMe && (
               <span className="font-semibold text-[#15803D]">
-                Assegnato a te · Pagamento protetto in Escrow
+                Assegnato a te · Escrow {task.escrowRef ?? ''}
               </span>
             )}
-            {!assignedToMe && alreadyApplied && (
+            {!assignedToMe && task.viewerHasApplied && (
               <span className="font-semibold text-[#18181B]">
                 Candidatura inviata al prezzo fisso
               </span>

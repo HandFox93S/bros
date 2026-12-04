@@ -1,4 +1,4 @@
-export type UserRole = 'client' | 'bro'
+export type UserRole = 'client' | 'bro' | 'both'
 
 export type TaskCategory =
   | 'montaggio'
@@ -18,9 +18,7 @@ export type FeeMode = 'hybrid' | 'percentage' | 'fixed'
 
 export interface FeeConfig {
   mode: FeeMode
-  /** Total platform fee percentage (split 50/50 between client and bro). Example: 12 => 6% + 6% */
   totalPercent: number
-  /** Minimum total fee in EUR for hybrid mode, or exact total fee for fixed mode (split 50/50) */
   fixedTotalEur: number
 }
 
@@ -35,7 +33,35 @@ export interface FeeBreakdown {
   appliedMinimum: boolean
 }
 
-export interface BroProfile {
+export interface AuthUser {
+  id: string
+  name: string
+  email: string
+  phone: string
+  initials: string
+  role: UserRole
+  city: string
+  neighborhood: string
+  specialty: string
+  bio: string
+  avatarBg: string
+  verified: boolean
+  isAdmin: boolean
+  rating: number
+  completedJobs: number
+}
+
+export interface PlatformStats {
+  totalBros: number
+  totalUsers: number
+  totalTasks: number
+  openTasks: number
+  matchedTasks: number
+  gmvEur: number
+  revenueEur: number
+}
+
+export interface BroSummary {
   id: string
   name: string
   initials: string
@@ -44,14 +70,14 @@ export interface BroProfile {
   rating: number
   completedJobs: number
   verified: boolean
-  responseTime: string
   specialty: string
   bio: string
+  phone?: string
 }
 
 export interface TaskApplication {
   id: string
-  bro: BroProfile
+  bro: BroSummary
   message: string
   availabilitySlot: string
   createdAt: string
@@ -60,7 +86,8 @@ export interface TaskApplication {
 
 export interface ChatMessage {
   id: string
-  senderRole: UserRole
+  senderId: string
+  senderRole: 'client' | 'bro'
   senderName: string
   text: string
   timestamp: string
@@ -72,7 +99,7 @@ export interface TaskReview {
   createdAt: string
 }
 
-export interface TaskItem {
+export interface TaskSummary {
   id: string
   title: string
   description: string
@@ -90,9 +117,16 @@ export interface TaskItem {
   clientName: string
   clientInitials: string
   clientVerified: boolean
-  createdAt: string
-  applications: TaskApplication[]
   assignedBroId?: string
+  escrowRef?: string
+  applicationsCount: number
+  viewerHasApplied: boolean
+  createdAt: string
+}
+
+export interface TaskDetail extends TaskSummary {
+  clientPhone?: string
+  applications: TaskApplication[]
   messages: ChatMessage[]
   review?: TaskReview
 }

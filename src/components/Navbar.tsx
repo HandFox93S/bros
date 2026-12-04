@@ -1,32 +1,31 @@
 import {
   Briefcase,
   LayoutGrid,
+  LogIn,
+  LogOut,
   Plus,
-  RotateCcw,
   SlidersHorizontal,
-  UserCheck,
-  Wrench,
 } from 'lucide-react'
-import type { AppTab, UserRole } from '../types'
+import type { AppTab, AuthUser } from '../types'
 
 interface NavbarProps {
   activeTab: AppTab
   onTabChange: (tab: AppTab) => void
-  role: UserRole
-  onRoleChange: (role: UserRole) => void
+  user: AuthUser | null
+  onOpenAuth: () => void
+  onLogout: () => void
   onOpenPostModal: () => void
   myItemsCount: number
-  onResetDemo: () => void
 }
 
 export function Navbar({
   activeTab,
   onTabChange,
-  role,
-  onRoleChange,
+  user,
+  onOpenAuth,
+  onLogout,
   onOpenPostModal,
   myItemsCount,
-  onResetDemo,
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-[#E6DFD3] bg-[#FAF8F4]/92 backdrop-blur-md">
@@ -52,11 +51,11 @@ export function Navbar({
                 BROS
               </span>
               <span className="hidden rounded-full bg-[#18181B] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#FAF8F4] sm:inline-block">
-                50/50
+                SIRACUSA
               </span>
             </div>
             <p className="hidden text-[11px] font-medium text-[#52525B] sm:block">
-              Lavoretti locali a prezzo fisso
+              Prezzo fisso · Commissione 50/50
             </p>
           </div>
         </button>
@@ -110,42 +109,48 @@ export function Navbar({
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Modello & Fee 50/50
+            Modello & Numeri
           </button>
         </nav>
 
-        {/* Role Switcher + Post CTA */}
+        {/* Auth + Post CTA */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div
-            role="group"
-            aria-label="Cambia modalità demo"
-            className="flex items-center rounded-xl border border-[#E6DFD3] bg-white p-0.5 shadow-xs sm:p-1"
-          >
+          {user ? (
+            <div className="flex items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-white px-2 py-1 shadow-xs sm:px-2.5 sm:py-1.5">
+              <span
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white sm:h-7 sm:w-7 sm:text-xs"
+                style={{ backgroundColor: user.avatarBg }}
+              >
+                {user.initials}
+              </span>
+              <div className="hidden text-left sm:block">
+                <p className="max-w-[110px] truncate text-xs font-bold leading-tight text-[#18181B]">
+                  {user.name}
+                </p>
+                <p className="text-[10px] font-medium text-[#52525B]">
+                  {user.role === 'bro' ? 'Bro' : user.role === 'client' ? 'Cliente' : 'Cliente & Bro'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Esci dall'account"
+                aria-label="Esci dall'account"
+                className="cursor-pointer rounded-lg p-1.5 text-[#52525B] transition-colors hover:bg-[#F3EFE7] hover:text-[#18181B]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => onRoleChange('client')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs ${
-                role === 'client'
-                  ? 'bg-[#FFF1EB] text-[#C2410C]'
-                  : 'text-[#52525B] hover:text-[#18181B]'
-              }`}
+              onClick={onOpenAuth}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D4C9B8] bg-white px-2.5 py-2 text-xs font-bold text-[#18181B] shadow-xs transition-colors hover:border-[#18181B] sm:px-3.5 sm:py-2.5"
             >
-              <UserCheck className="hidden h-3.5 w-3.5 sm:inline-block" aria-hidden="true" />
-              <span>Cliente</span>
+              <LogIn className="h-3.5 w-3.5 text-[#E85D2A]" aria-hidden="true" />
+              <span>Accedi</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onRoleChange('bro')}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs ${
-                role === 'bro'
-                  ? 'bg-[#ECFDF3] text-[#15803D]'
-                  : 'text-[#52525B] hover:text-[#18181B]'
-              }`}
-            >
-              <Wrench className="hidden h-3.5 w-3.5 sm:inline-block" aria-hidden="true" />
-              <span>Bro</span>
-            </button>
-          </div>
+          )}
 
           <button
             type="button"
@@ -155,16 +160,6 @@ export function Navbar({
             <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Pubblica annuncio</span>
             <span className="sm:hidden">Pubblica</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onResetDemo}
-            title="Ripristina dati demo iniziali"
-            aria-label="Ripristina dati demo iniziali"
-            className="hidden cursor-pointer items-center justify-center rounded-xl border border-[#E6DFD3] bg-white p-2.5 text-[#52525B] transition-colors hover:border-[#D4C9B8] hover:text-[#18181B] md:inline-flex"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -189,7 +184,7 @@ export function Navbar({
           }`}
         >
           <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-          Miei Lavori ({myItemsCount})
+          Miei Lavori{myItemsCount > 0 ? ` (${myItemsCount})` : ''}
         </button>
         <button
           type="button"

@@ -1,20 +1,43 @@
-# BROS — Lavoretti locali a prezzo fisso & commissione 50/50
+# BROS Siracusa — Full-Stack Web App su Cloudflare Workers + D1
 
-Web app MVP per il marketplace locale di servizi domestici e on-demand (**montaggio mobili, piccola idraulica, giardinaggio, pulizie casa e turnover case vacanza**).
+Marketplace locale di lavoretti a **prezzo fisso** con **commissione equa 50/50 stile Airbnb**, costruito per il lancio su **Siracusa e Ortigia** (pulizie turnover case vacanza, montaggio mobili, giardinaggio, piccola idraulica, elettricità, imbiancatura).
 
-## Caratteristiche principali
-- **Prezzo fisso deciso da chi pubblica** (stile bacheca Subito + immediatezza Deliveroo): nessuna asta al ribasso.
-- **Mediazione trasparente 50/50 (stile Airbnb)**: la commissione della piattaforma è divisa equamente tra Cliente e Bro, con protezione **Escrow** fino al completamento confermato.
-- **Switch istantaneo Cliente / Bro**: permette di testare entrambi i lati del marketplace in pochi secondi (pubblicazione annuncio, candidatura, scelta del Bro, deposito Escrow simulato, chat diretta, sblocco pagamento e recensione).
-- **Simulatore Business & Unit Economics**: vista dedicata per configurare live la fee (ibrida % + minimo, percentuale pura o fee fissa pura) e stimare GMV e ricavi mensili/annuali.
+## Architettura Production-Ready (Cloudflare Free/5€)
+- **Frontend:** React 19 + TypeScript + Tailwind CSS v4 (servito da **Cloudflare Workers Static Assets** senza consumare invocazioni Worker).
+- **Backend API:** **Hono** su Cloudflare Workers (`/api/*`), con **Observability (Logs + Traces)** già attiva in `wrangler.jsonc`.
+- **Database reale:** **Cloudflare D1 (SQLite serverless)** con migrazioni SQL in `migrations/` (`users`, `sessions`, `tasks`, `applications`, `messages`, `reviews`, `platform_settings`).
+- **Sicurezza & Auth:** password hashate con **PBKDF2-SHA256** (Web Crypto), sessioni `HttpOnly` salvate come hash SHA-256 in D1, numeri WhatsApp nascosti fino alla conferma Escrow.
+- **Growth per battere i gruppi Facebook:** link condivisibile diretto per ogni annuncio (`/?annuncio=<id>`), tasto 1-click **Condividi su WhatsApp/Facebook** e supporto **Telegram Bot** per alert istantanei gratuiti ai Bro.
 
-## Sviluppo locale
+---
+
+## Sviluppo locale (con D1 locale)
 ```bash
 npm install
+npm run db:migrate:local
 npm run dev
 ```
 
-## Build & Deploy
-- **GitHub Pages**: deploy automatico ad ogni push su `main` tramite `.github/workflows/deploy.yml`.
-- **Cloudflare Pages**: collega il repo GitHub con build command `npm run build` e output directory `dist`.
-- **Vercel**: importa il repo GitHub (configurato tramite `vercel.json`).
+## Lancio online su Cloudflare Workers + D1 (5 minuti)
+1. **Aggiorna i permessi Wrangler** (per includere `workers:write` e `d1:write`):
+   ```bash
+   npx wrangler login
+   ```
+2. **Crea il database D1 reale su Cloudflare**:
+   ```bash
+   npx wrangler d1 create bros-db
+   ```
+   Copia il `database_id` restituito dentro `wrangler.jsonc` al posto di `00000000-0000-0000-0000-000000000000`.
+3. **Applica schema e dati pilota Siracusa sul DB remoto**:
+   ```bash
+   npm run db:migrate:remote
+   ```
+4. **Pubblica online**:
+   ```bash
+   npm run deploy
+   ```
+5. *(Opzionale — Alert Telegram gratis ai Bro appena esce un nuovo annuncio)*:
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put TELEGRAM_CHAT_ID
+   ```
