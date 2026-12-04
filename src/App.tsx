@@ -293,7 +293,7 @@ export default function App() {
 
               {/* Compact Category Strip + Inline Filters */}
               <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[#F0EAE0] pt-3.5">
-                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}

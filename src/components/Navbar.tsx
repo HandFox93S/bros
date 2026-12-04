@@ -86,19 +86,9 @@ export function Navbar({
               <circle cx="48" cy="18" r="5" fill="#FDE68A" />
             </svg>
           </span>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-display text-lg font-extrabold tracking-tight text-[#18181B] sm:text-xl">
-                BROS
-              </span>
-              <span className="hidden rounded-full bg-[#18181B] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#FAF8F4] sm:inline-block">
-                SIRACUSA
-              </span>
-            </div>
-            <p className="hidden text-[11px] font-medium text-[#52525B] md:block">
-              Servizi locali a prezzo fisso
-            </p>
-          </div>
+          <span className="font-display text-xl font-extrabold tracking-tight text-[#18181B]">
+            BROS
+          </span>
         </button>
 
         {/* Desktop Consumer Navigation */}
