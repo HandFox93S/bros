@@ -5,6 +5,8 @@ import {
   BadgeCheck,
   Building2,
   CheckCircle2,
+  Clock,
+  LayoutGrid,
   Loader2,
   Lock,
   Mail,
@@ -275,19 +277,20 @@ export default function App() {
                 </div>
               </div>
 
-              {/* All Category Filters Visible Without Scroll + Inline Sort/Urgency */}
-              <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[#F0EAE0] pt-3.5">
-                <div className="flex flex-wrap items-center gap-1.5">
+              {/* Symmetrical Category Grid (3x3 on mobile/tablet, single 9-col row on desktop) */}
+              <div className="mt-4 space-y-3 border-t border-[#F0EAE0] pt-4">
+                <div className="grid grid-cols-3 gap-2 lg:grid-cols-9">
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}
-                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center transition-all ${
                       selectedCategory === 'all'
-                        ? 'border-[#18181B] bg-[#18181B] text-white'
-                        : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                        ? 'border-[#18181B] bg-[#18181B] text-white shadow-xs'
+                        : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:border-[#D4C9B8] hover:text-[#18181B]'
                     }`}
                   >
-                    Tutti
+                    <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="text-[11px] font-bold leading-tight">Tutti</span>
                   </button>
                   {CATEGORIES.map((cat) => {
                     const active = selectedCategory === cat.id
@@ -296,44 +299,52 @@ export default function App() {
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                        className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center transition-all ${
                           active
-                            ? 'border-[#E85D2A] bg-[#FFF1EB] text-[#C2410C]'
-                            : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:text-[#18181B]'
+                            ? 'border-[#E85D2A] bg-[#FFF1EB] text-[#C2410C] shadow-xs'
+                            : 'border-[#E6DFD3] bg-[#FAF8F4] text-[#52525B] hover:border-[#D4C9B8] hover:text-[#18181B]'
                         }`}
                       >
-                        <CategoryIcon category={cat.id} className="h-3.5 w-3.5" />
-                        {cat.shortLabel}
+                        <CategoryIcon category={cat.id} className="h-4 w-4 shrink-0" />
+                        <span className="truncate max-w-full text-[11px] font-bold leading-tight">
+                          {cat.shortLabel}
+                        </span>
                       </button>
                     )
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#F0EAE0] pt-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="Filtra per tempistica"
-                      value={selectedUrgency}
-                      onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
-                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-[#18181B]"
-                    >
-                      <option value="all">Quando: tutti</option>
-                      <option value="oggi">Oggi</option>
-                      <option value="entro_48h">Entro 48 ore</option>
-                      <option value="weekend">Weekend</option>
-                      <option value="flessibile">Flessibile</option>
-                    </select>
+                    <div className="relative">
+                      <Clock
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
+                        aria-hidden="true"
+                      />
+                      <select
+                        aria-label="Filtra per tempistica"
+                        value={selectedUrgency}
+                        onChange={(e) => setSelectedUrgency(e.target.value as UrgencyLevel | 'all')}
+                        className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#18181B] transition-colors hover:border-[#D4C9B8]"
+                      >
+                        <option value="all">Quando: tutti</option>
+                        <option value="oggi">Oggi</option>
+                        <option value="entro_48h">Entro 48 ore</option>
+                        <option value="weekend">Weekend</option>
+                        <option value="flessibile">Flessibile</option>
+                      </select>
+                    </div>
 
                     <div className="relative">
                       <ArrowUpDown
-                        className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#52525B]"
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
                         aria-hidden="true"
                       />
                       <select
                         aria-label="Ordina annunci"
                         value={sortBy}
                         onChange={(e) => setSortBy(e.target.value)}
-                        className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] py-1.5 pl-7 pr-3 text-xs font-semibold text-[#18181B]"
+                        className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-1.5 pl-8 pr-3 text-xs font-semibold text-[#18181B] transition-colors hover:border-[#D4C9B8]"
                       >
                         <option value="newest">Più recenti</option>
                         <option value="urgent">Più urgenti</option>
@@ -341,6 +352,22 @@ export default function App() {
                         <option value="price_asc">Prezzo crescente</option>
                       </select>
                     </div>
+
+                    {(selectedCategory !== 'all' ||
+                      selectedUrgency !== 'all' ||
+                      searchQuery.trim() !== '') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory('all')
+                          setSelectedUrgency('all')
+                          setSearchQuery('')
+                        }}
+                        className="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#E85D2A] transition-colors hover:bg-[#FFF1EB]"
+                      >
+                        Azzera filtri
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 text-xs text-[#52525B]">
@@ -351,7 +378,7 @@ export default function App() {
                       type="button"
                       onClick={() => void loadTasks()}
                       aria-label="Aggiorna bacheca"
-                      className="cursor-pointer rounded-lg border border-[#E6DFD3] bg-[#FAF8F4] p-1.5 text-[#52525B] hover:text-[#18181B]"
+                      className="cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] p-1.5 text-[#52525B] transition-colors hover:border-[#D4C9B8] hover:text-[#18181B]"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${loadingTasks ? 'animate-spin' : ''}`}
