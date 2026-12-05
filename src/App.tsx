@@ -28,7 +28,7 @@ import { PostTaskModal, type NewTaskPayload } from './components/PostTaskModal'
 import { ProfileView } from './components/ProfileView'
 import { TaskCard } from './components/TaskCard'
 import { TaskDetailModal } from './components/TaskDetailModal'
-import { CATEGORIES, SIRACUSA_ZONES } from './data/catalog'
+import { CATEGORIES } from './data/catalog'
 import { api } from './lib/api'
 import type {
   AppTab,
@@ -69,7 +69,6 @@ export default function App() {
 
   // Siracusa-only filters
   const [selectedCategory, setSelectedCategory] = useState<TaskCategory | 'all'>('all')
-  const [selectedZone, setSelectedZone] = useState<string>('Tutte le zone')
   const [selectedUrgency, setSelectedUrgency] = useState<UrgencyLevel | 'all'>('all')
   const [sortBy, setSortBy] = useState<string>('newest')
   const [searchQuery, setSearchQuery] = useState('')
@@ -114,7 +113,6 @@ export default function App() {
     try {
       const [boardRes, mineRes] = await Promise.all([
         api.listTasks({
-          zone: selectedZone,
           category: selectedCategory,
           urgency: selectedUrgency,
           sort: sortBy,
@@ -129,7 +127,7 @@ export default function App() {
     } finally {
       setLoadingTasks(false)
     }
-  }, [selectedZone, selectedCategory, selectedUrgency, sortBy, searchQuery, triggerToast])
+  }, [selectedCategory, selectedUrgency, sortBy, searchQuery, triggerToast])
 
   useEffect(() => {
     void loadBootstrap()
@@ -261,41 +259,19 @@ export default function App() {
                   Annunci a Siracusa
                 </h2>
 
-                <div className="flex flex-1 flex-col gap-2 sm:flex-row lg:max-w-2xl">
-                  <div className="relative flex-1">
-                    <Search
-                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cosa cerchi? Es. Ortigia, pulizie, IKEA, giardino..."
-                      aria-label="Cerca annunci"
-                      className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="relative sm:w-48">
-                    <MapPin
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E85D2A]"
-                      aria-hidden="true"
-                    />
-                    <select
-                      aria-label="Filtra per zona di Siracusa"
-                      value={selectedZone}
-                      onChange={(e) => setSelectedZone(e.target.value)}
-                      className="w-full cursor-pointer rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-8 pr-6 text-xs font-bold text-[#18181B]"
-                    >
-                      <option value="Tutte le zone">Tutta Siracusa</option>
-                      {SIRACUSA_ZONES.map((z) => (
-                        <option key={z} value={z}>
-                          {z}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="relative flex-1 lg:max-w-xl">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cosa cerchi? Es. Ortigia, pulizie, IKEA, giardino..."
+                    aria-label="Cerca annunci"
+                    className="w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F4] py-2.5 pl-10 pr-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#E85D2A] focus:bg-white focus:outline-none"
+                  />
                 </div>
               </div>
 
@@ -405,7 +381,6 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setSelectedCategory('all')
-                    setSelectedZone('Tutte le zone')
                     setSelectedUrgency('all')
                     setSearchQuery('')
                   }}
@@ -715,7 +690,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setActiveTab('bacheca')
-                          setSelectedZone(zone)
+                          setSearchQuery(zone)
                           window.scrollTo({ top: 0, behavior: 'smooth' })
                         }}
                         className="cursor-pointer transition-colors hover:text-white"
